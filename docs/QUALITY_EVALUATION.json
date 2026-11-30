@@ -1,0 +1,1142 @@
+{
+  "created_at_utc": "2026-11-21T02:46:11.683334+00:00",
+  "dataset_version": "dauvet_quality_v1",
+  "dataset_sha256": "0de8e857bf7f5f9a21c77d8dfdd42fb91d09367f0ce8bbf974b06d411c148863",
+  "generator_version": "quality_generator_v1",
+  "seed": 20261121,
+  "data_kind": "synthetic_with_predefined_ground_truth",
+  "limitations": "Mẫu tổng hợp có đáp án xác định trước. Không phải tập chuẩn đại diện mọi tài liệu thực tế.",
+  "environment": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "pymupdf": "1.28.2",
+    "pillow": "13.0.0",
+    "font": "arial.ttf",
+    "font_sha256": "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+    "models_sha256": {
+      "vie": "b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45",
+      "eng": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+    }
+  },
+  "normalization": "NFC + casefold; WER dùng đơn vị từ Unicode, CER chuẩn hóa khoảng trắng",
+  "elapsed_ms": 3953.99,
+  "cases": [
+    {
+      "id": "text_1_4",
+      "name": "Trùng toàn bộ · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.11
+    },
+    {
+      "id": "text_1_8",
+      "name": "Trùng toàn bộ · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.03
+    },
+    {
+      "id": "text_1_12",
+      "name": "Trùng toàn bộ · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_1_24",
+      "name": "Trùng toàn bộ · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_2_4",
+      "name": "Không có đoạn trùng · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.03
+    },
+    {
+      "id": "text_2_8",
+      "name": "Không có đoạn trùng · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_2_12",
+      "name": "Không có đoạn trùng · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_2_24",
+      "name": "Không có đoạn trùng · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_3_4",
+      "name": "Trùng một phần · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 4,
+      "actual_words": 4,
+      "metrics": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 6,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.03
+    },
+    {
+      "id": "text_3_8",
+      "name": "Trùng một phần · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_3_12",
+      "name": "Trùng một phần · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_3_24",
+      "name": "Trùng một phần · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_4_4",
+      "name": "Nhiều nguồn chồng lấn · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.04
+    },
+    {
+      "id": "text_4_8",
+      "name": "Nhiều nguồn chồng lấn · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_4_12",
+      "name": "Nhiều nguồn chồng lấn · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_4_24",
+      "name": "Nhiều nguồn chồng lấn · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_5_4",
+      "name": "Cùng nội dung ở hai nguồn · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.03
+    },
+    {
+      "id": "text_5_8",
+      "name": "Cùng nội dung ở hai nguồn · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.03
+    },
+    {
+      "id": "text_5_12",
+      "name": "Cùng nội dung ở hai nguồn · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_5_24",
+      "name": "Cùng nội dung ở hai nguồn · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_6_4",
+      "name": "Dấu câu và hoa thường · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.05
+    },
+    {
+      "id": "text_6_8",
+      "name": "Dấu câu và hoa thường · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.02
+    },
+    {
+      "id": "text_6_12",
+      "name": "Dấu câu và hoa thường · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_6_24",
+      "name": "Dấu câu và hoa thường · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_7_4",
+      "name": "Tiếng Việt dấu tổ hợp và emoji · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.1
+    },
+    {
+      "id": "text_7_8",
+      "name": "Tiếng Việt dấu tổ hợp và emoji · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 10,
+      "actual_words": 10,
+      "metrics": {
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.02
+    },
+    {
+      "id": "text_7_12",
+      "name": "Tiếng Việt dấu tổ hợp và emoji · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_7_24",
+      "name": "Tiếng Việt dấu tổ hợp và emoji · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_8_4",
+      "name": "Hai vị trí trùng trong tài liệu đích · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 8,
+      "actual_words": 8,
+      "metrics": {
+        "tp": 8,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "elapsed_ms": 0.04
+    },
+    {
+      "id": "text_8_8",
+      "name": "Hai vị trí trùng trong tài liệu đích · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 9,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_8_12",
+      "name": "Hai vị trí trùng trong tài liệu đích · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 9,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_8_24",
+      "name": "Hai vị trí trùng trong tài liệu đích · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 9,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_9_4",
+      "name": "Tài liệu dưới ngưỡng · ngưỡng 4",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 4,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.02
+    },
+    {
+      "id": "text_9_8",
+      "name": "Tài liệu dưới ngưỡng · ngưỡng 8",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 8,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_9_12",
+      "name": "Tài liệu dưới ngưỡng · ngưỡng 12",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 12,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "text_9_24",
+      "name": "Tài liệu dưới ngưỡng · ngưỡng 24",
+      "category": "text",
+      "status": "measured",
+      "passed": true,
+      "min_words": 24,
+      "expected_words": 0,
+      "actual_words": 0,
+      "metrics": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "elapsed_ms": 0.01
+    },
+    {
+      "id": "ocr_vi_clear",
+      "name": "PNG tiếng Việt rõ chữ",
+      "category": "ocr",
+      "status": "measured",
+      "reference_text": "Kiểm tra trùng lặp tài liệu nội bộ.\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "recognized_text": "Kiểm tra trùng lặp tài liệu nội bộ.\n\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "wer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 16,
+        "rate": 0.0
+      },
+      "cer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 76,
+        "rate": 0.0
+      },
+      "input_sha256": "9193191ba7aca076dfbf26583bd4c8e6ca8678a8351d317afaac5104d7f786b3",
+      "ocr_units": 1,
+      "elapsed_ms": 204.48
+    },
+    {
+      "id": "ocr_en_clear",
+      "name": "PNG tiếng Anh rõ chữ",
+      "category": "ocr",
+      "status": "measured",
+      "reference_text": "Document comparison keeps source references.\nStudents review matching passages and images.",
+      "recognized_text": "Document comparison keeps source references.\n\n\nStudents review matching passages and images.",
+      "wer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 11,
+        "rate": 0.0
+      },
+      "cer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 90,
+        "rate": 0.0
+      },
+      "input_sha256": "47f80f1eff88176987b4e8054858fb9bd46e8a7f939ee8cb24f2eaea9ec152bc",
+      "ocr_units": 1,
+      "elapsed_ms": 246.5
+    },
+    {
+      "id": "ocr_vi_blur",
+      "name": "Ảnh scan tiếng Việt bị mờ",
+      "category": "ocr",
+      "status": "measured",
+      "reference_text": "Kiểm tra trùng lặp tài liệu nội bộ.\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "recognized_text": "Kiểm tra trùng lặp tài liệu nội bộ.\n\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "wer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 16,
+        "rate": 0.0
+      },
+      "cer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 76,
+        "rate": 0.0
+      },
+      "input_sha256": "fda70a605a0b08ba440a734481181ce38e9ca841da66d008cd43665c551862e3",
+      "ocr_units": 1,
+      "elapsed_ms": 202.92
+    },
+    {
+      "id": "ocr_vi_skew",
+      "name": "Ảnh scan tiếng Việt nghiêng 2,5 độ",
+      "category": "ocr",
+      "status": "measured",
+      "reference_text": "Kiểm tra trùng lặp tài liệu nội bộ.\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "recognized_text": "Kiểm tra trùng lặp tài liệu nội bộ.\n\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "wer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 16,
+        "rate": 0.0
+      },
+      "cer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 76,
+        "rate": 0.0
+      },
+      "input_sha256": "a2b7adc83d0b7254875795ef106337e41703e08ee2f67d4d45752df9ac4f5eb9",
+      "ocr_units": 1,
+      "elapsed_ms": 188.76
+    },
+    {
+      "id": "ocr_vi_small",
+      "name": "Ảnh tiếng Việt độ phân giải thấp",
+      "category": "ocr",
+      "status": "measured",
+      "reference_text": "Kiểm tra trùng lặp tài liệu nội bộ.\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "recognized_text": "Kiểm tra trùng lặp tài liệu nội bộ.\n\nNgười học nghiên cứu văn bản tiéng Việt.",
+      "wer": {
+        "errors": 1,
+        "substitutions": 1,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 16,
+        "rate": 0.0625
+      },
+      "cer": {
+        "errors": 1,
+        "substitutions": 1,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 76,
+        "rate": 0.013157894736842105
+      },
+      "input_sha256": "8edce13bf1a3e8612f61583b58a5b9fa7e3d4e761b62b2b092988adc33b6fe30",
+      "ocr_units": 1,
+      "elapsed_ms": 141.67
+    },
+    {
+      "id": "ocr_vi_pdf",
+      "name": "PDF scan tiếng Việt",
+      "category": "ocr",
+      "status": "measured",
+      "reference_text": "Kiểm tra trùng lặp tài liệu nội bộ.\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "recognized_text": "Kiểm tra trùng lặp tài liệu nội bộ.\n\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "wer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 16,
+        "rate": 0.0
+      },
+      "cer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 76,
+        "rate": 0.0
+      },
+      "input_sha256": "8a7e91af56e7cf79435b35289d49d5d9fcd529f033b15ee208471d4f9f329340",
+      "ocr_units": 1,
+      "elapsed_ms": 218.98
+    },
+    {
+      "id": "ocr_en_mixed",
+      "name": "PDF lớp chữ và chữ trong ảnh",
+      "category": "ocr",
+      "status": "measured",
+      "reference_text": "Native document paragraph for comparison.\nDocument comparison keeps source references.\nStudents review matching passages and images.",
+      "recognized_text": " Native document paragraph for comparison.\n\n\n\n\nDocument comparison keeps source references.\n\n\nStudents review matching passages and images.",
+      "wer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 16,
+        "rate": 0.0
+      },
+      "cer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 132,
+        "rate": 0.0
+      },
+      "input_sha256": "7429ce2f66734ac6c5d8412e88f190972c7c4c31e844ada240bbc679ff8d22a5",
+      "ocr_units": 1,
+      "elapsed_ms": 352.27
+    },
+    {
+      "id": "ocr_vi_docx",
+      "name": "DOCX có văn bản và ảnh chứa chữ",
+      "category": "ocr",
+      "status": "measured",
+      "reference_text": "Nội dung gốc của tài liệu thử nghiệm.\nKiểm tra trùng lặp tài liệu nội bộ.\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "recognized_text": "Nội dung gốc của tài liệu thử nghiệm.\n\nKiểm tra trùng lặp tài liệu nội bộ.\n\nNgười học nghiên cứu văn bản tiếng Việt.",
+      "wer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 24,
+        "rate": 0.0
+      },
+      "cer": {
+        "errors": 0,
+        "substitutions": 0,
+        "insertions": 0,
+        "deletions": 0,
+        "reference_units": 114,
+        "rate": 0.0
+      },
+      "input_sha256": "6ad0db9fad0ac572e9fc586e3c7ea932cf76345b61d33786bdc02fda6ea2dd19",
+      "ocr_units": 1,
+      "elapsed_ms": 221.5
+    },
+    {
+      "id": "image_exact",
+      "name": "Ảnh nguyên bản",
+      "category": "image",
+      "status": "measured",
+      "expected_match": true,
+      "predicted_match": true,
+      "passed": true,
+      "score": 100,
+      "input_sha256": "7c0803acdf3a6cfacfc98d72e8db8d5bf2a29268cdb1efede4140ac192bd87a5",
+      "elapsed_ms": 183.53
+    },
+    {
+      "id": "image_resize",
+      "name": "Ảnh thu nhỏ",
+      "category": "image",
+      "status": "measured",
+      "expected_match": true,
+      "predicted_match": true,
+      "passed": true,
+      "score": 99.99,
+      "input_sha256": "5fcfc3edecf4758e789427c64a6420319cb9d9ada96c41069ac2c84d64a81c82",
+      "elapsed_ms": 65.97
+    },
+    {
+      "id": "image_jpeg",
+      "name": "Ảnh nén JPEG",
+      "category": "image",
+      "status": "measured",
+      "expected_match": true,
+      "predicted_match": true,
+      "passed": true,
+      "score": 99.96,
+      "input_sha256": "be42151c4a4533ff22e18f3c2778be45e4830273b182a3f0d7d7de8fb8611f7c",
+      "elapsed_ms": 81.98
+    },
+    {
+      "id": "image_brightness",
+      "name": "Ảnh tăng sáng nhẹ",
+      "category": "image",
+      "status": "measured",
+      "expected_match": true,
+      "predicted_match": true,
+      "passed": true,
+      "score": 97.12,
+      "input_sha256": "b1c9744938b49ad3bc946edc0153fc8f22b99e5e3caa182dd19d4395bce51cdc",
+      "elapsed_ms": 89.44
+    },
+    {
+      "id": "image_blur",
+      "name": "Ảnh mờ nhẹ",
+      "category": "image",
+      "status": "measured",
+      "expected_match": true,
+      "predicted_match": true,
+      "passed": true,
+      "score": 97.46,
+      "input_sha256": "8303237fd5dad1a16559d15e1706a90ba5a0108cc43282cad501d4e97cf45f61",
+      "elapsed_ms": 142.04
+    },
+    {
+      "id": "image_rotate",
+      "name": "Ảnh xoay 2 độ",
+      "category": "image",
+      "status": "measured",
+      "expected_match": true,
+      "predicted_match": true,
+      "passed": true,
+      "score": 96.99,
+      "input_sha256": "7910a368d37921d27516ffdbace975b12169bf2a2c856d2385c320a318197e92",
+      "elapsed_ms": 126.48
+    },
+    {
+      "id": "image_crop",
+      "name": "Ảnh cắt viền 10 phần trăm",
+      "category": "image",
+      "status": "measured",
+      "expected_match": true,
+      "predicted_match": false,
+      "passed": false,
+      "score": null,
+      "input_sha256": "45ad924c35f1d18d8f1c78ed739f616859c0fe01ad86f2576b6bc2ad3a730aa1",
+      "elapsed_ms": 110.51
+    },
+    {
+      "id": "image_mirror",
+      "name": "Ảnh lật ngang",
+      "category": "image",
+      "status": "measured",
+      "expected_match": true,
+      "predicted_match": false,
+      "passed": false,
+      "score": null,
+      "input_sha256": "ba5a69870dc95eef78f88fe6f7b1f7a86505cdf13f0848c49e3b1d3cce3d1d11",
+      "elapsed_ms": 106.12
+    },
+    {
+      "id": "image_unrelated",
+      "name": "Hình độc lập khác cấu trúc",
+      "category": "image",
+      "status": "measured",
+      "expected_match": false,
+      "predicted_match": false,
+      "passed": true,
+      "score": null,
+      "input_sha256": "ea1cff5d81f77a7c2cc009da16e53da948b16a9853fd3804feaf6a207614d85a",
+      "elapsed_ms": 115.82
+    },
+    {
+      "id": "image_white",
+      "name": "Ảnh trắng không có nội dung",
+      "category": "image",
+      "status": "measured",
+      "expected_match": false,
+      "predicted_match": false,
+      "passed": true,
+      "score": null,
+      "input_sha256": "f34bd453947b77be02bdbbb1033426aa7b8ac9655516df8b91a4eb9cdf76abdc",
+      "elapsed_ms": 77.53
+    },
+    {
+      "id": "image_black",
+      "name": "Ảnh đen không có nội dung",
+      "category": "image",
+      "status": "measured",
+      "expected_match": false,
+      "predicted_match": false,
+      "passed": true,
+      "score": null,
+      "input_sha256": "8686a2f2382e12c27c75cbcccf2e1671e142f53047ccce78f0f43c2fbd809c66",
+      "elapsed_ms": 71.93
+    },
+    {
+      "id": "image_different_text",
+      "name": "Cùng mẫu bố cục nhưng chữ khác nhau",
+      "category": "image",
+      "status": "measured",
+      "expected_match": false,
+      "predicted_match": false,
+      "passed": true,
+      "score": null,
+      "input_sha256": "88413196a82b191ced86f1bafb6bb693e496f0ddad2a8b6c6a1ccc9ef54ed5bc",
+      "elapsed_ms": 639.87
+    }
+  ],
+  "summary": {
+    "total": 56,
+    "errors": 0,
+    "text": {
+      "tp": 102,
+      "fp": 0,
+      "fn": 0,
+      "tn": 226,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "text_cases_passed": 36,
+    "text_cases": 36,
+    "ocr_cases": 8,
+    "ocr_errors": 0,
+    "wer": {
+      "errors": 1,
+      "reference_units": 131,
+      "rate": 0.007633587786259542
+    },
+    "cer": {
+      "errors": 1,
+      "reference_units": 716,
+      "rate": 0.0013966480446927375
+    },
+    "images": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 2,
+      "tn": 4,
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1": 0.8571428571428571
+    },
+    "image_errors": 0
+  }
+}

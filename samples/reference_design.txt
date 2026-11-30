@@ -1,0 +1,7 @@
+THIẾT KẾ TRẢI NGHIỆM NGƯỜI DÙNG TRONG ỨNG DỤNG VĂN BẢN
+
+Giao diện cần được tổ chức theo những tác vụ chính gồm thêm tài liệu, chọn tài liệu kiểm tra, xem kết quả và tìm lại lịch sử. Các thao tác quan trọng nên được đặt gần khu vực làm việc để người dùng có thể nhận diện nhanh mà không phải đọc nhiều hướng dẫn.
+
+Kết quả kiểm tra nên được trình bày trực quan, dễ kiểm chứng và có khả năng lưu trữ phục vụ việc đánh giá lại trong tương lai. Phần mềm không đưa ra kết luận đạo văn tự động vì sự trùng lặp về mặt từ ngữ chưa đủ để xác định hành vi sử dụng nguồn không phù hợp.
+
+Màu sắc chỉ nên được dùng để biểu đạt trạng thái hoặc hỗ trợ phân biệt giữa các vùng nội dung. Khoảng trắng, cỡ chữ, độ tương phản và nhịp căn lề tạo nên cảm giác chuyên nghiệp hơn các hiệu ứng thị giác phức tạp không cần thiết.

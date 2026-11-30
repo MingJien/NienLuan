@@ -1,0 +1,316 @@
+{
+  "version": "dauvet_quality_v1",
+  "seed": 20261121,
+  "data_kind": "synthetic_with_predefined_ground_truth",
+  "description": "Mẫu tổng hợp có đáp án xác định trước. Không phải tập chuẩn đại diện mọi tài liệu thực tế.",
+  "reference_texts": {
+    "vi": "Kiểm tra trùng lặp tài liệu nội bộ.\nNgười học nghiên cứu văn bản tiếng Việt.",
+    "en": "Document comparison keeps source references.\nStudents review matching passages and images.",
+    "native_vi": "Nội dung gốc của tài liệu thử nghiệm.",
+    "native_en": "Native document paragraph for comparison."
+  },
+  "text_cases": [
+    {
+      "id": "text_1",
+      "name": "Trùng toàn bộ",
+      "sample_name": "Trùng toàn bộ",
+      "expected_ranges": {
+        "4": [
+          [
+            0,
+            10
+          ]
+        ],
+        "8": [
+          [
+            0,
+            10
+          ]
+        ],
+        "12": [],
+        "24": []
+      }
+    },
+    {
+      "id": "text_2",
+      "name": "Không có đoạn trùng",
+      "sample_name": "Không có đoạn trùng",
+      "expected_ranges": {
+        "4": [],
+        "8": [],
+        "12": [],
+        "24": []
+      }
+    },
+    {
+      "id": "text_3",
+      "name": "Trùng một phần",
+      "sample_name": "Trùng một phần",
+      "expected_ranges": {
+        "4": [
+          [
+            1,
+            5
+          ]
+        ],
+        "8": [],
+        "12": [],
+        "24": []
+      }
+    },
+    {
+      "id": "text_4",
+      "name": "Nhiều nguồn chồng lấn",
+      "sample_name": "Nhiều nguồn chồng lấn",
+      "expected_ranges": {
+        "4": [
+          [
+            0,
+            10
+          ]
+        ],
+        "8": [],
+        "12": [],
+        "24": []
+      }
+    },
+    {
+      "id": "text_5",
+      "name": "Cùng nội dung ở hai nguồn",
+      "sample_name": "Cùng nội dung ở hai nguồn",
+      "expected_ranges": {
+        "4": [
+          [
+            0,
+            10
+          ]
+        ],
+        "8": [
+          [
+            0,
+            10
+          ]
+        ],
+        "12": [],
+        "24": []
+      }
+    },
+    {
+      "id": "text_6",
+      "name": "Dấu câu và hoa thường",
+      "sample_name": "Dấu câu và hoa thường",
+      "expected_ranges": {
+        "4": [
+          [
+            0,
+            10
+          ]
+        ],
+        "8": [
+          [
+            0,
+            10
+          ]
+        ],
+        "12": [],
+        "24": []
+      }
+    },
+    {
+      "id": "text_7",
+      "name": "Tiếng Việt dấu tổ hợp và emoji",
+      "sample_name": "Tiếng Việt dấu tổ hợp và emoji",
+      "expected_ranges": {
+        "4": [
+          [
+            0,
+            10
+          ]
+        ],
+        "8": [
+          [
+            0,
+            10
+          ]
+        ],
+        "12": [],
+        "24": []
+      }
+    },
+    {
+      "id": "text_8",
+      "name": "Hai vị trí trùng trong tài liệu đích",
+      "sample_name": "Hai vị trí trùng trong tài liệu đích",
+      "expected_ranges": {
+        "4": [
+          [
+            0,
+            4
+          ],
+          [
+            5,
+            9
+          ]
+        ],
+        "8": [],
+        "12": [],
+        "24": []
+      }
+    },
+    {
+      "id": "text_9",
+      "name": "Tài liệu dưới ngưỡng",
+      "sample_name": "Tài liệu dưới ngưỡng",
+      "expected_ranges": {
+        "4": [],
+        "8": [],
+        "12": [],
+        "24": []
+      }
+    }
+  ],
+  "ocr_cases": [
+    {
+      "id": "ocr_vi_clear",
+      "name": "PNG tiếng Việt rõ chữ",
+      "fixture": "clear",
+      "language": "vi",
+      "reference_key": "vi"
+    },
+    {
+      "id": "ocr_en_clear",
+      "name": "PNG tiếng Anh rõ chữ",
+      "fixture": "clear",
+      "language": "en",
+      "reference_key": "en"
+    },
+    {
+      "id": "ocr_vi_blur",
+      "name": "Ảnh scan tiếng Việt bị mờ",
+      "fixture": "blur",
+      "language": "vi",
+      "reference_key": "vi"
+    },
+    {
+      "id": "ocr_vi_skew",
+      "name": "Ảnh scan tiếng Việt nghiêng 2,5 độ",
+      "fixture": "skew",
+      "language": "vi",
+      "reference_key": "vi"
+    },
+    {
+      "id": "ocr_vi_small",
+      "name": "Ảnh tiếng Việt độ phân giải thấp",
+      "fixture": "small",
+      "language": "vi",
+      "reference_key": "vi"
+    },
+    {
+      "id": "ocr_vi_pdf",
+      "name": "PDF scan tiếng Việt",
+      "fixture": "pdf",
+      "language": "vi",
+      "reference_key": "vi"
+    },
+    {
+      "id": "ocr_en_mixed",
+      "name": "PDF lớp chữ và chữ trong ảnh",
+      "fixture": "mixed_pdf",
+      "language": "en",
+      "reference_key": "en"
+    },
+    {
+      "id": "ocr_vi_docx",
+      "name": "DOCX có văn bản và ảnh chứa chữ",
+      "fixture": "docx",
+      "language": "vi",
+      "reference_key": "vi"
+    }
+  ],
+  "image_cases": [
+    {
+      "id": "image_exact",
+      "name": "Ảnh nguyên bản",
+      "transform": "exact",
+      "expected_match": true,
+      "source": "diagram"
+    },
+    {
+      "id": "image_resize",
+      "name": "Ảnh thu nhỏ",
+      "transform": "resize",
+      "expected_match": true,
+      "source": "diagram"
+    },
+    {
+      "id": "image_jpeg",
+      "name": "Ảnh nén JPEG",
+      "transform": "jpeg",
+      "expected_match": true,
+      "source": "diagram"
+    },
+    {
+      "id": "image_brightness",
+      "name": "Ảnh tăng sáng nhẹ",
+      "transform": "brightness",
+      "expected_match": true,
+      "source": "diagram"
+    },
+    {
+      "id": "image_blur",
+      "name": "Ảnh mờ nhẹ",
+      "transform": "blur",
+      "expected_match": true,
+      "source": "diagram"
+    },
+    {
+      "id": "image_rotate",
+      "name": "Ảnh xoay 2 độ",
+      "transform": "rotate",
+      "expected_match": true,
+      "source": "diagram"
+    },
+    {
+      "id": "image_crop",
+      "name": "Ảnh cắt viền 10 phần trăm",
+      "transform": "crop",
+      "expected_match": true,
+      "source": "diagram"
+    },
+    {
+      "id": "image_mirror",
+      "name": "Ảnh lật ngang",
+      "transform": "mirror",
+      "expected_match": true,
+      "source": "diagram"
+    },
+    {
+      "id": "image_unrelated",
+      "name": "Hình độc lập khác cấu trúc",
+      "transform": "unrelated",
+      "expected_match": false,
+      "source": "diagram"
+    },
+    {
+      "id": "image_white",
+      "name": "Ảnh trắng không có nội dung",
+      "transform": "white",
+      "expected_match": false,
+      "source": "diagram"
+    },
+    {
+      "id": "image_black",
+      "name": "Ảnh đen không có nội dung",
+      "transform": "black",
+      "expected_match": false,
+      "source": "diagram"
+    },
+    {
+      "id": "image_different_text",
+      "name": "Cùng mẫu bố cục nhưng chữ khác nhau",
+      "transform": "different_text",
+      "expected_match": false,
+      "source": "text_card"
+    }
+  ]
+}

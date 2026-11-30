@@ -1,0 +1,11 @@
+BÀI VIẾT KIỂM TRA CHẤT LƯỢNG TÀI LIỆU
+
+Trong môi trường học thuật hiện nay, việc quản lý tài liệu số đóng vai trò quan trọng trong quá trình học tập và nghiên cứu. Mỗi tài liệu cần được lưu trữ có hệ thống để hỗ trợ tìm kiếm, đối chiếu và truy xuất thông tin khi cần thiết.
+
+Tôi muốn khảo sát một cách tiếp cận hỗ trợ sinh viên nhận biết các đoạn văn bản trùng lặp trong báo cáo của mình. Mục tiêu chính của nghiên cứu là tạo ra công cụ dễ dùng và có cách tính điểm rõ ràng.
+
+Một hệ thống kiểm tra trùng lặp cần bảo đảm tính minh bạch của phương pháp so sánh, cho phép người dùng xác định được vị trí của đoạn văn bản khớp và truy cập nội dung tài liệu nguồn tương ứng. Chỉ số phần trăm cần được tính toán một cách nhất quán và không được cộng lặp cùng một đoạn văn bản khi đoạn đó xuất hiện trong nhiều tài liệu khác nhau.
+
+Kết quả kiểm tra nên được trình bày trực quan, dễ kiểm chứng và có khả năng lưu trữ phục vụ việc đánh giá lại trong tương lai. Phần mềm không đưa ra kết luận đạo văn tự động vì sự trùng lặp về mặt từ ngữ chưa đủ để xác định hành vi sử dụng nguồn không phù hợp.
+
+Sau cùng, người sử dụng có quyền tự đánh giá việc trích dẫn đúng chuẩn hay chưa dựa trên ngữ cảnh và mục đích của từng đoạn văn bản.

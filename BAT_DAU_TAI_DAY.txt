@@ -1,0 +1,14 @@
+DAU VET - CHAY TREN WINDOWS
+
+Yeu cau Python 3.11+ va Internet khi cai thu vien lan dau.
+
+1. Mo terminal tai thu muc co run.bat.
+2. Chay .\run.bat
+3. Mo http://127.0.0.1:8000
+4. Giu terminal mo khi su dung. Dung bang Ctrl+C.
+
+Mac dinh dung SQLite, du lieu tai instance/dauvet.sqlite3.
+Them samples/reference_*.txt vao kho va kiem tra samples/check_this.txt.
+
+PostgreSQL tuy chon: xem .env.postgres.example va README.md.
+Ket qua kiem thu va hieu nang: docs/TEST_PLAN.md, docs/EVALUATION.md.

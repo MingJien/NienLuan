@@ -1,0 +1,7 @@
+THIẾT KẾ HỆ THỐNG VÀ BẢO VỆ DỮ LIỆU
+
+Dữ liệu tài liệu nội bộ có thể chứa thông tin chưa được công bố nên hệ thống cần hạn chế việc gửi dữ liệu tới các dịch vụ bên ngoài. Quá trình phân tích có thể thực hiện hoàn toàn trên máy tính của người sử dụng thông qua một máy chủ cục bộ.
+
+Một hệ thống kiểm tra trùng lặp cần bảo đảm tính minh bạch của phương pháp so sánh, cho phép người dùng xác định được vị trí của đoạn văn bản khớp và truy cập nội dung tài liệu nguồn tương ứng. Chỉ số phần trăm cần được tính toán một cách nhất quán và không được cộng lặp cùng một đoạn văn bản khi đoạn đó xuất hiện trong nhiều tài liệu khác nhau.
+
+Đối với kho dữ liệu lớn, có thể xây dựng chỉ mục n-gram hoặc bộ dấu vân tay tài liệu để lọc bớt các cặp tài liệu không có khả năng trùng khớp. Việc tối ưu cần được đánh giá cùng với tính chính xác để không bỏ sót những đoạn trùng quan trọng.

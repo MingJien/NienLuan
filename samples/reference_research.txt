@@ -1,0 +1,9 @@
+PHƯƠNG PHÁP NGHIÊN CỨU VÀ PHÂN TÍCH TÀI LIỆU
+
+Trong môi trường học thuật hiện nay, việc quản lý tài liệu số đóng vai trò quan trọng trong quá trình học tập và nghiên cứu. Mỗi tài liệu cần được lưu trữ có hệ thống để hỗ trợ tìm kiếm, đối chiếu và truy xuất thông tin khi cần thiết.
+
+Một hệ thống kiểm tra trùng lặp cần bảo đảm tính minh bạch của phương pháp so sánh, cho phép người dùng xác định được vị trí của đoạn văn bản khớp và truy cập nội dung tài liệu nguồn tương ứng. Chỉ số phần trăm cần được tính toán một cách nhất quán và không được cộng lặp cùng một đoạn văn bản khi đoạn đó xuất hiện trong nhiều tài liệu khác nhau.
+
+Trước khi tiến hành so sánh, dữ liệu văn bản được trích xuất từ các định dạng đầu vào, sau đó được chuẩn hóa theo những quy tắc xác định. Việc chuẩn hóa giúp giảm sự khác biệt do chữ hoa, chữ thường và dấu câu mà không làm mất những thông tin ngôn ngữ quan trọng.
+
+Kết quả kiểm tra nên được trình bày trực quan, dễ kiểm chứng và có khả năng lưu trữ phục vụ việc đánh giá lại trong tương lai. Phần mềm không đưa ra kết luận đạo văn tự động vì sự trùng lặp về mặt từ ngữ chưa đủ để xác định hành vi sử dụng nguồn không phù hợp.

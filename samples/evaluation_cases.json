@@ -1,0 +1,14 @@
+{
+  "description": "Dữ liệu tổng hợp. Số vị trí được phủ do nhóm xác định trước theo các đoạn nguyên văn. Đánh giá độ phủ theo định nghĩa của ứng dụng.",
+  "cases": [
+    {"name": "Trùng toàn bộ", "target": "a b c d e f g h i j", "sources": ["a b c d e f g h i j"], "words": 10, "expected_covered": {"4": 10, "8": 10, "12": 0, "24": 0}},
+    {"name": "Không có đoạn trùng", "target": "a b c d e f g h i j", "sources": ["k l m n o p q r s t"], "words": 10, "expected_covered": {"4": 0, "8": 0, "12": 0, "24": 0}},
+    {"name": "Trùng một phần", "target": "a b c d e f g h i j", "sources": ["b c d e"], "words": 10, "expected_covered": {"4": 4, "8": 0, "12": 0, "24": 0}},
+    {"name": "Nhiều nguồn chồng lấn", "target": "a b c d e f g h i j", "sources": ["a b c d e f", "e f g h i j"], "words": 10, "expected_covered": {"4": 10, "8": 0, "12": 0, "24": 0}},
+    {"name": "Cùng nội dung ở hai nguồn", "target": "a b c d e f g h i j", "sources": ["a b c d e f g h i j", "a b c d e f g h i j"], "words": 10, "expected_covered": {"4": 10, "8": 10, "12": 0, "24": 0}},
+    {"name": "Dấu câu và hoa thường", "target": "A, B! C? D. E F G H I J", "sources": ["a b c d e f g h i j"], "words": 10, "expected_covered": {"4": 10, "8": 10, "12": 0, "24": 0}},
+    {"name": "Tiếng Việt dấu tổ hợp và emoji", "target": "😀 người học đang nghiên cứu về văn bản tiếng Việt", "target_normalization": "NFD", "sources": ["người học đang nghiên cứu về văn bản tiếng Việt"], "words": 10, "expected_covered": {"4": 10, "8": 10, "12": 0, "24": 0}},
+    {"name": "Hai vị trí trùng trong tài liệu đích", "target": "a b c d x a b c d", "sources": ["a b c d"], "words": 9, "expected_covered": {"4": 8, "8": 0, "12": 0, "24": 0}},
+    {"name": "Tài liệu dưới ngưỡng", "target": "a b c", "sources": ["a b c d e"], "words": 3, "expected_covered": {"4": 0, "8": 0, "12": 0, "24": 0}}
+  ]
+}
