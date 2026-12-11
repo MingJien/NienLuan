@@ -7,6 +7,10 @@ LEGACY_COLLECTION = '00000000-0000-4000-8000-000000000001'
 def upgrade(engine):
     inspector = inspect(engine)
     additions = {
+        'collections': {'owner_id': 'VARCHAR(36) REFERENCES users(id)', 'is_shared': 'BOOLEAN NOT NULL DEFAULT FALSE'},
+        'checks': {'owner_id': 'VARCHAR(36) REFERENCES users(id)'},
+        'check_jobs': {'owner_id': 'VARCHAR(36) REFERENCES users(id)'},
+        'quality_runs': {'owner_id': 'VARCHAR(36) REFERENCES users(id)'},
         'documents': {
             'collection_id': 'VARCHAR(36) REFERENCES collections(id) ON DELETE RESTRICT',
             'title': "VARCHAR(255) NOT NULL DEFAULT ''",

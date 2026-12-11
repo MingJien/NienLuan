@@ -15,6 +15,7 @@ from flask import Flask, jsonify, request, send_file
 from sqlalchemy import String, func, or_, select
 from sqlalchemy.orm import defer
 
+from .auth import actor_id, authorize_collection, can_write_collection, check_scope, collection_scope, document_scope, enabled, name_key, register_auth
 from .checks import empty_comparison, save_result, select_sources, snapshot_sources
 from .catalog import collection_dict, collection_values, metadata_values, required_collection, upload_metadata
 from .database import setup_database
@@ -48,6 +49,7 @@ def document_dict(d, include_content=False):
         'size_bytes': d.size_bytes, 'word_count': d.word_count,
         'sha256': d.sha256, 'created_at': dt(d.created_at),
         'collection_id': d.collection_id, 'collection_name': d.collection.name,
+        'is_shared': d.collection.is_shared, 'can_write': can_write_collection(d.collection),
         'title': d.title, 'author': d.author, 'publication_year': d.publication_year,
         'description': d.description, 'tags': d.tags,
         'extraction': d.extraction if include_content else {key:value for key,value in d.extraction.items() if key != 'layout'},
@@ -105,8 +107,12 @@ def build_app(test_config=None):
     app.config.update(MAX_CONTENT_LENGTH=22 * 1024 * 1024, JSON_AS_ASCII=False,
                       TRUSTED_HOSTS=['localhost', '127.0.0.1'])
     app.json.ensure_ascii = False
+    # Legacy algorithm/API tests opt out; authentication tests explicitly enable auth.
+    app.config['AUTH_ENABLED'] = not bool((test_config or {}).get('TESTING'))
     if test_config:
         app.config.update(test_config)
+    if not app.testing and not app.config['AUTH_ENABLED']:
+        raise RuntimeError('Authentication can only be disabled in a TESTING application.')
     engine, Session = setup_database(PROJECT_ROOT, app.config.get('DATABASE_URL'))
     app.extensions['dauvet_database'] = (engine, Session)
     mutation_lock = RLock()
@@ -139,7 +145,8 @@ def build_app(test_config=None):
             response.headers['Access-Control-Allow-Origin'] = origin
             response.headers['Vary'] = 'Origin'
             response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PATCH, DELETE, OPTIONS'
-            response.headers['Access-Control-Allow-Headers'] = 'Content-Type'
+            response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-CSRF-Token'
+            response.headers['Access-Control-Allow-Credentials'] = 'true'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Cache-Control'] = 'no-store'
         return response
@@ -168,6 +175,11 @@ def build_app(test_config=None):
     def stale_review(error):
         return jsonify({'error':str(error)}),409
 
+    @app.errorhandler(403)
+    @app.errorhandler(415)
+    def forbidden(error):
+        return jsonify({'error': error.description}), error.code
+
     @app.errorhandler(404)
     def not_found(_):
         return jsonify({'error': 'Không tìm thấy dữ liệu yêu cầu.'}), 404
@@ -188,20 +200,30 @@ def build_app(test_config=None):
     def list_collections():
         db = Session()
         rows = db.execute(select(Collection, func.count(Document.id), func.coalesce(func.sum(Document.word_count), 0))
-                          .outerjoin(Document).group_by(Collection.id).order_by(Collection.name)).all()
+                          .outerjoin(Document).where(collection_scope()).group_by(Collection.id).order_by(Collection.name)).all()
         return jsonify({'items': [{'id': c.id, 'name': c.name, 'description': c.description,
-                                   'document_count': count, 'word_count': words} for c, count, words in rows]})
+                                   'document_count': count, 'word_count': words, 'is_shared': c.is_shared,
+                                   'can_write': can_write_collection(c)} for c, count, words in rows]})
 
     @app.post('/api/collections')
     @serialized_write
     def create_collection():
         db = Session()
-        values = collection_values(request.get_json(silent=True))
+        body = request.get_json(silent=True)
+        values = collection_values(body)
+        shared = body.get('is_shared', False)
+        if type(shared) is not bool:
+            raise DocumentError('Phạm vi kho phải là true hoặc false.')
+        if shared and enabled():
+            from .auth import actor
+            if actor().role != 'admin':
+                return jsonify({'error': 'Chỉ quản trị viên được tạo kho dùng chung.'}), 403
+        values['name_key'] = name_key(values['name_key'], shared)
         if db.scalar(select(Collection.id).where(Collection.name_key == values['name_key'])):
             raise DocumentError('Tên kho đã tồn tại. Hãy chọn kho đó hoặc dùng tên khác.')
-        if db.scalar(select(func.count()).select_from(Collection)) >= 1000:
+        if db.scalar(select(func.count()).select_from(Collection).where(collection_scope())) >= 1000:
             raise DocumentError('Tối đa 1.000 kho. Hãy sử dụng kho hiện có.')
-        item = Collection(**values)
+        item = Collection(**values, owner_id=actor_id(), is_shared=shared)
         db.add(item)
         db.commit()
         return jsonify(collection_dict(db, item)), 201
@@ -210,8 +232,12 @@ def build_app(test_config=None):
     @serialized_write
     def update_collection(collection_id):
         db = Session()
-        item = required_collection(db, collection_id)
-        values = collection_values(request.get_json(silent=True))
+        item = required_collection(db, collection_id, write=True)
+        body = request.get_json(silent=True)
+        values = collection_values(body)
+        if 'is_shared' in body and body['is_shared'] != item.is_shared:
+            raise DocumentError('Không đổi phạm vi kho đã tạo. Hãy tạo kho mới và chuyển tài liệu có chủ đích.')
+        values['name_key'] = name_key(values['name_key'], item.is_shared)
         if db.scalar(select(Collection.id).where(Collection.name_key == values['name_key'], Collection.id != item.id)):
             raise DocumentError('Tên kho đã tồn tại.')
         for key, value in values.items():
@@ -223,7 +249,7 @@ def build_app(test_config=None):
     @serialized_write
     def delete_collection(collection_id):
         db = Session()
-        item = required_collection(db, collection_id)
+        item = required_collection(db, collection_id, write=True)
         if db.scalar(select(func.count()).select_from(Document).where(Document.collection_id == item.id)):
             return jsonify({'error': 'Kho còn tài liệu. Chuyển hoặc xóa tài liệu trước khi xóa kho.'}), 409
         db.delete(item)
@@ -233,12 +259,12 @@ def build_app(test_config=None):
     @app.get('/api/overview')
     def overview():
         db = Session()
-        docs = db.scalar(select(func.count()).select_from(Document)) or 0
-        checks = db.scalar(select(func.count()).select_from(Check)) or 0
-        average = db.scalar(select(func.avg(Check.similarity)).where(Check.word_count > 0)) or 0
-        total_words = db.scalar(select(func.sum(Document.word_count))) or 0
-        recent_checks = db.scalars(select(Check).options(defer(Check.content)).order_by(Check.created_at.desc(), Check.id.desc()).limit(5)).all()
-        recent_docs = db.scalars(select(Document).options(defer(Document.content), defer(Document.assets)).order_by(Document.created_at.desc(), Document.id.desc()).limit(5)).all()
+        docs = db.scalar(select(func.count()).select_from(Document).where(document_scope())) or 0
+        checks = db.scalar(select(func.count()).select_from(Check).where(check_scope())) or 0
+        average = db.scalar(select(func.avg(Check.similarity)).where(Check.word_count > 0, check_scope())) or 0
+        total_words = db.scalar(select(func.sum(Document.word_count)).where(document_scope())) or 0
+        recent_checks = db.scalars(select(Check).where(check_scope()).options(defer(Check.content)).order_by(Check.created_at.desc(), Check.id.desc()).limit(5)).all()
+        recent_docs = db.scalars(select(Document).where(document_scope()).options(defer(Document.content), defer(Document.assets)).order_by(Document.created_at.desc(), Document.id.desc()).limit(5)).all()
         return jsonify({'documents': docs, 'checks': checks, 'average_similarity': round(average, 2),
                         'total_words': total_words, 'recent_checks': [check_dict(c) for c in recent_checks],
                         'recent_documents': [document_dict(d) for d in recent_docs]})
@@ -248,7 +274,7 @@ def build_app(test_config=None):
         manifest,digest,total=quality_inventory()
         return jsonify({'dataset':{'version':manifest['version'],'sha256':digest,'total':total,
                                    'text':len(manifest['text_cases'])*4,'ocr':len(manifest['ocr_cases']),'image':len(manifest['image_cases']),
-                                   'description':manifest['description']},'ocr_available':ocr_available(),'runs':quality.listing()})
+                                   'description':manifest['description']},'ocr_available':ocr_available(),'runs':quality.listing(owner_id=actor_id(), scoped=enabled())})
 
     @app.get('/api/evaluation/dataset.json')
     def evaluation_dataset():
@@ -259,7 +285,7 @@ def build_app(test_config=None):
 
     @app.post('/api/evaluation/runs')
     def start_evaluation():
-        return jsonify(quality.start()),202
+        return jsonify(quality.start(owner_id=actor_id())),202
 
     @app.get('/api/evaluation/runs/<run_id>')
     def get_evaluation(run_id):
@@ -295,7 +321,7 @@ def build_app(test_config=None):
         q = request.args.get('q', '').strip()[:120]
         limit = min(max(int_arg('limit', 40), 1), 100)
         page = max(int_arg('page', 1), 1)
-        query = select(Document).options(defer(Document.content), defer(Document.assets))
+        query = select(Document).where(document_scope()).options(defer(Document.content), defer(Document.assets))
         if request.args.get('collection_id'):
             query = query.where(Document.collection_id == request.args['collection_id'])
         if q:
@@ -312,7 +338,7 @@ def build_app(test_config=None):
         if not uploads or len(uploads) > 12:
             raise DocumentError('Chọn từ 1 đến 12 tệp trong mỗi lần tải lên.')
         collection_id = request.form.get('collection_id')
-        required_collection(Session(), collection_id)
+        required_collection(Session(), collection_id, write=True)
         Session.remove()
         metadata = upload_metadata(request.form, [safe_filename(f.filename) for f in uploads])
         parsed = [extract_upload(f) for f in uploads]
@@ -322,7 +348,7 @@ def build_app(test_config=None):
         # Atomic batch upload; deduplicate byte-identical files.
         mutation_lock.acquire()
         try:
-            required_collection(db, collection_id)
+            required_collection(db, collection_id, write=True)
             hashes = {item['sha256'] for item in parsed}
             known = {item.sha256: item for item in db.scalars(select(Document).where(Document.sha256.in_(hashes), Document.collection_id == collection_id))}
             for index, item in enumerate(parsed):
@@ -359,7 +385,7 @@ def build_app(test_config=None):
         if not isinstance(values, dict):
             raise DocumentError('Thông tin tài liệu phải là JSON hợp lệ.')
         if 'collection_id' in values:
-            required_collection(db, values['collection_id'])
+            required_collection(db, values['collection_id'], write=True)
             duplicate = db.scalar(select(Document.id).where(Document.collection_id == values['collection_id'],
                                                            Document.sha256 == item.sha256, Document.id != item.id))
             if duplicate:
@@ -441,7 +467,7 @@ def build_app(test_config=None):
         if not 4 <= minimum <= 24:
             raise ComparisonError('Ngưỡng đoạn trùng phải từ 4 đến 24 từ.')
         internet_enabled = internet_requested(request.form)
-        metadata, options = select_sources(Session(), request.form, allow_empty=internet_enabled)
+        metadata, options = select_sources(Session(), request.form, allow_empty_selection=internet_enabled)
         options['min_words'] = minimum
         options['warning_thresholds'] = threshold_options(request.form)
         options['internet_enabled'] = internet_enabled
@@ -451,7 +477,7 @@ def build_app(test_config=None):
 
     @app.get('/api/check-jobs')
     def active_check_jobs():
-        return jsonify({'items': jobs.list_active()})
+        return jsonify({'items': jobs.list_active(owner_id=actor_id(), scoped=enabled())})
 
     @app.get('/api/check-jobs/<job_id>')
     def get_check_job(job_id):
@@ -495,7 +521,7 @@ def build_app(test_config=None):
         q = request.args.get('q', '').strip()[:120]
         page = max(int_arg('page', 1), 1)
         limit = min(max(int_arg('limit', 40), 1), 100)
-        query = select(Check).options(defer(Check.content))
+        query = select(Check).where(check_scope()).options(defer(Check.content))
         if q:
             query = query.where(Check.filename.ilike(f'%{q}%'))
         total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
@@ -576,6 +602,7 @@ def build_app(test_config=None):
     def root():
         return app.send_static_file('index.html')
 
+    register_auth(app, Session, mutation_lock)
     return app
 
 

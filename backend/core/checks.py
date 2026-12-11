@@ -10,13 +10,16 @@ from .locations import match_reference, source_reference
 from .review import EMPTY_RULES, initialize_review
 
 
-def select_sources(db, form, *, allow_empty=False):
+def select_sources(db, form, *, allow_empty_selection=False):
+    from .auth import actor_id, document_scope
     query = select(Document.id, Document.filename, Document.title, Document.word_count, Document.sha256,
-                   Document.collection_id, Collection.name.label('collection_name')).join(Collection).order_by(Document.id)
-    total = db.scalar(select(func.count()).select_from(Document)) or 0
+                   Document.collection_id, Collection.name.label('collection_name')).join(Collection).where(document_scope()).order_by(Document.id)
+    total = db.scalar(select(func.count()).select_from(Document).where(document_scope())) or 0
     mode = 'all'
     collection_id = form.get('source_collection_id')
     if collection_id:
+        from .catalog import required_collection
+        required_collection(db, collection_id)
         if not db.get(Collection, collection_id):
             raise ComparisonError('Kho nguồn đã chọn không tồn tại.')
         query = query.where(Document.collection_id == collection_id)
@@ -27,7 +30,7 @@ def select_sources(db, form, *, allow_empty=False):
             identifiers = json.loads(form['source_ids'])
         except (ValueError, TypeError):
             raise ComparisonError('Danh sách nguồn phải là một mảng JSON hợp lệ.')
-        if not isinstance(identifiers, list) or (not identifiers and not allow_empty) or len(identifiers) > 10_000:
+        if not isinstance(identifiers, list) or (not identifiers and not allow_empty_selection) or len(identifiers) > 10_000:
             raise ComparisonError('Hãy chọn ít nhất một tài liệu nguồn (tối đa 10.000 nguồn).')
         if any(not isinstance(value, str) or not value or len(value) > 36 for value in identifiers):
             raise ComparisonError('Mã tài liệu nguồn không hợp lệ.')
@@ -36,9 +39,7 @@ def select_sources(db, form, *, allow_empty=False):
     metadata = [dict(row) for row in db.execute(query).mappings()]
     if mode == 'selected' and len(metadata) != len(identifiers):
         raise ComparisonError('Một nguồn đã chọn không còn trong kho. Hãy làm mới và chọn lại nguồn.')
-    if not metadata and not allow_empty:
-        raise ComparisonError('Kho tài liệu còn trống. Hãy thêm ít nhất một tài liệu nguồn trước khi kiểm tra.')
-    return metadata, {'source_selection': mode, 'source_collection_id': collection_id, 'selected_sources': metadata,
+    return metadata, {'owner_id': actor_id(), 'source_selection': mode, 'source_collection_id': collection_id, 'selected_sources': metadata,
                       'corpus_count': len(metadata), 'total_corpus_count': total,
                       'source_word_count': sum(row['word_count'] for row in metadata)}
 
@@ -65,7 +66,7 @@ def save_result(db, data, comparison, options, source_references=None):
             select(Document).options(defer(Document.content), defer(Document.assets)).where(Document.id.in_(keys)))}
     extraction = dict(data.get('extraction', {}))
     target_layout = extraction.pop('layout', {})
-    result = Check(filename=data['filename'], content=data['content'],
+    result = Check(owner_id=options.get('owner_id'), filename=data['filename'], content=data['content'],
                    word_count=comparison['word_count'], covered_words=comparison['covered_words'],
                    similarity=comparison['similarity'], source_count=comparison['source_count'],
                    match_count=comparison['match_count'], options={

@@ -47,7 +47,7 @@ Hai trạng thái hợp lệ/nội dung mẫu loại đóng góp của riêng đ
 
 Nhận xét và trạng thái gắn với đoạn của chính lượt kiểm tra, không chuyển sang lượt mới. Mỗi thay đổi có phiên bản và nhật ký trước/sau. Nếu hai tab sửa cùng lượt, tab cũ nhận thông báo xung đột và phải tải lại, không ghi đè âm thầm. Dữ liệu rà soát và snapshot còn đọc được sau khi xóa nguồn khỏi kho.
 
-Báo cáo PDF bổ sung ba tỷ lệ, phiên bản rà soát, quy tắc, lý do loại trừ và nhận xét; giới hạn số dòng hiển thị được ghi trong báo cáo. Nhật ký đầy đủ và mọi vùng vẫn xem tại trang kết quả. Ứng dụng cục bộ hiện chưa có tài khoản nên nhật ký ghi thay đổi/thời điểm, chưa xác minh danh tính người rà soát.
+Báo cáo PDF bổ sung ba tỷ lệ, phiên bản rà soát, quy tắc, lý do loại trừ và nhận xét; giới hạn số dòng hiển thị được ghi trong báo cáo. Nhật ký đầy đủ và mọi vùng vẫn xem tại trang kết quả. Bản bổ sung tài khoản lưu ID người thực hiện cho các thay đổi mới và giới hạn truy cập theo chủ sở hữu lượt kiểm tra. Nhật ký cũ chưa có ID người dùng được giữ nguyên.
 
 ## Nghiệm thu
 

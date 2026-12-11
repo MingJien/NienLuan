@@ -1,4 +1,5 @@
 import {API_ROOT, api, uploadForm} from './api.js';
+import {requireAccount,renderAccount,renderUsers,accountAction} from './account.js';
 import {renderDocumentText, renderMatchDetail, renderSourceText} from './result.js';
 import {renderResultPage, renderMatchReference} from './result-view.js';
 import {createChecker} from './checker.js';
@@ -24,9 +25,9 @@ const evaluator = createEvaluation({state,render:setContent});
 
 function go(path) { const target = '#' + path; if (window.location.hash === target) route(); else window.location.hash = target; }
 function activeNavigation(path) {
-  const section = path.startsWith('/result/') ? 'history' : path.startsWith('/check') ? 'check' : path.startsWith('/library') ? 'library' : path.startsWith('/history') ? 'history' : path.startsWith('/evaluation') ? 'evaluation' : path.startsWith('/method') ? 'method' : 'home';
+  const section = path.startsWith('/admin/') ? 'users' : path === '/account' ? 'account' : path.startsWith('/result/') ? 'history' : path.startsWith('/check') ? 'check' : path.startsWith('/library') ? 'library' : path.startsWith('/history') ? 'history' : path.startsWith('/evaluation') ? 'evaluation' : path.startsWith('/method') ? 'method' : 'home';
   document.querySelectorAll('[data-nav]').forEach(el => el.classList.toggle('active', el.dataset.nav === section));
-  const labels = {home:'Tổng quan',check:'Kiểm tra tài liệu',library:'Kho tài liệu',history:'Lịch sử kiểm tra',method:'Phương pháp & cài đặt',evaluation:'Đánh giá chất lượng'};
+  const labels = {account:'Tài khoản & mật khẩu',users:'Quản lý tài khoản',home:'Tổng quan',check:'Kiểm tra tài liệu',library:'Kho tài liệu',history:'Lịch sử kiểm tra',method:'Phương pháp & cài đặt',evaluation:'Đánh giá chất lượng'};
   document.querySelector('#breadcrumb-current').textContent = path.startsWith('/result/') ? 'Kết quả đối chiếu' : labels[section];
   document.querySelector('#shell').classList.remove('menu-open');
 }
@@ -51,11 +52,14 @@ async function route() {
   app.innerHTML = skeleton();
   window.scrollTo({top:0,behavior:'instant'});
   try {
+    if (!await requireAccount() || version !== requestVersion) return;
     if (path === '/') await showOverview(version);
     else if (path === '/check') await showChecker(version);
     else if (path === '/library') await showLibrary(version);
     else if (path === '/history') await showHistory(version);
     else if (path === '/evaluation') await evaluator.show(version);
+    else if (path === '/account') setContent(version, renderAccount());
+    else if (path === '/admin/users') setContent(version, await renderUsers());
     else if (path === '/method') await showMethod(version);
     else if (path.startsWith('/result/')) await showResult(path.slice('/result/'.length), version);
     else app.innerHTML = empty('help', 'Trang không tồn tại', 'Đường dẫn bạn vừa mở không có trong ứng dụng.', '<a class="btn btn-primary" href="#/">Về tổng quan</a>');
@@ -218,12 +222,13 @@ async function showMethod(version) {
   <div class="method-grid"><section class="panel method-card"><div class="overline">01 / CÁCH TÍNH TỶ LỆ</div><h2>Không đếm lặp nội dung trùng.</h2><p>Tỷ lệ chỉ tính những vị trí từ duy nhất trong tài liệu đang kiểm tra mà xuất hiện trong ít nhất một đoạn khớp. Dù một đoạn trùng 2 hay 20 nguồn, chỉ tính đúng một lần.</p><div class="formula"><span>TỶ LỆ = </span>(SỐ TỪ TRÙNG DUY NHẤT / TỔNG SỐ TỪ) × 100</div><p>Ví dụ: tài liệu 1.000 từ, nguồn A phủ 300 từ, nguồn B phủ 200 từ, 100 từ giao nhau ⇒ (300 + 200 − 100) / 1.000 = <b>40%</b>.</p><div class="method-warning">Tổng phần trăm của các nguồn có thể lớn hơn tỷ lệ toàn tài liệu do các nguồn cùng chứa một đoạn khớp.</div></section>
   <section class="panel method-card"><div class="overline">02 / QUY TRÌNH THUẬT TOÁN</div><h2>So khớp chuỗi từ liên tiếp.</h2><ol class="logic-steps"><li>Đọc TXT/DOCX/PDF/PNG/JPG; nhận diện chữ trong scan và ảnh bằng OCR tiếng Việt/Anh, sau đó đánh dấu vị trí mỗi từ trong nội dung trích xuất.</li><li>Chuẩn hóa Unicode NFC, gồm cả dấu tổ hợp, và chữ hoa/thường; bỏ qua dấu câu khi so khớp nhưng bảo toàn dấu tiếng Việt.</li><li>Tạo chỉ mục n-gram từ tài liệu cần kiểm tra và quét các nguồn nội bộ.</li><li>Mở rộng mỗi cặp n-gram thành chuỗi từ khớp dài nhất, chỉ giữ đoạn đạt ngưỡng.</li><li>Hợp nhất các khoảng vị trí từ, tính độ phủ duy nhất, lưu từng nguồn và trích đoạn đối chiếu.</li></ol></section>
   <section class="panel method-card"><div class="overline">03 / TÙY CHỈNH SO KHỚP</div><h2>Ngưỡng đoạn khớp tối thiểu.</h2><p>Ngưỡng thấp bắt được nhiều đoạn ngắn, nhưng có thể tạo nhiều trùng lặp thông thường. Ngưỡng cao chặt chẽ hơn, phù hợp báo cáo dài.</p><div class="range-row" style="margin-top:28px"><label for="method-range">Số từ liên tiếp tối thiểu</label><span class="range-value" id="method-range-value">${state.minWords} từ</span></div><input type="range" min="4" max="24" step="1" value="${state.minWords}" id="method-range"><div class="range-ends"><span>4 từ · Nhạy</span><span>24 từ · Chặt chẽ</span></div><div style="margin-top:24px;display:flex;gap:10px;align-items:center"><a class="btn btn-primary" href="#/check">Áp dụng trong lượt kiểm tra ${icon('arrow')}</a><button class="btn btn-quiet" data-action="reset-min">Mặc định: 8 từ</button></div></section>
-  <section class="panel method-card"><div class="overline">04 / CẤU HÌNH HỆ THỐNG</div><h2>Hạ tầng cục bộ.</h2><p>Ứng dụng phục vụ một không gian sử dụng trên máy cá nhân hoặc môi trường chạy thử. Cơ sở dữ liệu có thể sử dụng SQLite hoặc PostgreSQL.</p><div class="method-spec"><div class="spec-cell"><small>BACKEND</small><strong>Python + Flask</strong></div><div class="spec-cell"><small>DATABASE</small><strong>${esc(status.database.toUpperCase())}</strong></div><div class="spec-cell"><small>ĐỊNH DẠNG</small><strong>TXT · DOCX · PDF</strong></div><div class="spec-cell"><small>TRẠNG THÁI</small><strong>● Đang kết nối</strong></div></div><div class="method-warning">OCR tiếng Việt/Anh cho PDF scan và ảnh PNG/JPG, kể cả ảnh nhúng DOCX. Tương đồng ảnh dùng dấu vân tay thị giác (pHash), kiểm tra màu và cấu trúc; không phát hiện tương đồng ngữ nghĩa hoặc diễn đạt lại. Không công khai backend trực tiếp lên Internet nếu chưa bổ sung xác thực, phân quyền và bảo mật triển khai.</div></section></div>`);
+  <section class="panel method-card"><div class="overline">04 / CẤU HÌNH HỆ THỐNG</div><h2>Hạ tầng cục bộ.</h2><p>Mỗi tài khoản có kho tài liệu và lịch sử riêng; kho dùng chung do quản trị viên quản lý. Cơ sở dữ liệu có thể sử dụng SQLite hoặc PostgreSQL.</p><div class="method-spec"><div class="spec-cell"><small>BACKEND</small><strong>Python + Flask</strong></div><div class="spec-cell"><small>DATABASE</small><strong>${esc(status.database.toUpperCase())}</strong></div><div class="spec-cell"><small>ĐỊNH DẠNG</small><strong>TXT · DOCX · PDF</strong></div><div class="spec-cell"><small>TRẠNG THÁI</small><strong>● Đang kết nối</strong></div></div><div class="method-warning">OCR tiếng Việt/Anh cho PDF scan và ảnh PNG/JPG, kể cả ảnh nhúng DOCX. Tương đồng ảnh dùng dấu vân tay thị giác (pHash), kiểm tra màu và cấu trúc; không phát hiện tương đồng ngữ nghĩa hoặc diễn đạt lại. Không công khai backend trực tiếp lên Internet nếu chưa cấu hình HTTPS và bảo mật triển khai phù hợp.</div></section></div>`);
 }
 
 async function handleAction(element) {
   if (await evaluator.action(element)) return;
   if (await reviewer.action(element)) return;
+  if (await accountAction(element)) return;
   if (await catalog.action(element)) return;
   if (await checker.action(element)) return;
   const action = element.dataset.action;

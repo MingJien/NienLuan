@@ -26,12 +26,14 @@ def collection_values(data):
             'description': clean_text(data.get('description', ''), 'Mô tả kho', 2000)}
 
 
-def required_collection(db, identifier):
+def required_collection(db, identifier, *, write=False):
     if not isinstance(identifier, str) or not identifier or len(identifier) > 36:
         raise DocumentError('Bắt buộc chọn kho lưu tài liệu. Hãy chọn kho hoặc tạo kho mới.')
     collection = db.get(Collection, identifier)
     if collection is None:
         raise DocumentError('Kho đã chọn không còn tồn tại. Hãy chọn lại kho.')
+    from .auth import authorize_collection
+    authorize_collection(collection, write=write)
     return collection
 
 
@@ -74,5 +76,6 @@ def upload_metadata(form, filenames):
 def collection_dict(db, collection):
     count, words = db.execute(select(func.count(), func.coalesce(func.sum(Document.word_count), 0))
                              .where(Document.collection_id == collection.id)).one()
-    return {'id': collection.id, 'name': collection.name, 'description': collection.description,
+    from .auth import can_write_collection
+    return {'is_shared': collection.is_shared, 'can_write': can_write_collection(collection), 'id': collection.id, 'name': collection.name, 'description': collection.description,
             'document_count': count, 'word_count': words}

@@ -27,6 +27,9 @@ function renderInternet(data) {
 export function renderResultPage(data) {
   const warning=data.warning || {level:'unknown',label:'Chưa có cảnh báo',thresholds:{review:15,high:30}};
   const images=data.visual?.target_count || 0;
+  const emptyResult = data.options.corpus_count === 0
+    ? 'Phạm vi kiểm tra không có tài liệu nguồn.'
+    : 'Chưa có đoạn trùng đạt ngưỡng đã chọn.';
   return `<div class="result-workspace">
     ${header('TRUY VẾT / KẾT QUẢ','Kết quả đối chiếu.',`<strong>${esc(data.filename)}</strong> · ${dateTime(data.created_at)}`,`<button class="btn btn-secondary" data-action="download-report" data-id="${esc(data.id)}">${icon('download')} Xuất báo cáo PDF</button><a href="#/check" class="btn btn-primary">Kiểm tra mới</a>`)}
     <section class="result-summary-grid"><div class="panel summary-metric result-score"><span class="summary-label">TƯƠNG ĐỒNG VĂN BẢN</span><strong>${data.word_count ? percent(data.similarity) : '—'}</strong><p>${num(data.covered_words)} / ${num(data.word_count)} từ được phủ duy nhất</p><small>So khớp chuỗi từ · không cộng trùng nhiều nguồn</small></div>
@@ -38,7 +41,7 @@ export function renderResultPage(data) {
     ${renderInternet(data)}
     <section id="review-workspace" class="panel review-workspace">${renderReviewPanel(data.review)}</section>
     <section class="panel result-toolbar"><div class="panel-head"><div><h2>Đối chiếu đoạn văn bản</h2><p>Chọn đoạn hoặc bấm vùng đỏ. Ghi chú trong ngoặc dẫn tới đúng vị trí nguồn.</p></div><span class="result-count-note">${num(data.match_count)} đoạn · ${num(data.source_count)} nguồn khớp chữ</span></div>
-      ${data.sources.length ? `<div class="result-source-list compact-source-list">${data.sources.map((source,index)=>`<button class="result-source" data-action="select-source" data-source-key="${esc(source.source_key)}"><span class="source-id">${index+1}</span><div><strong title="${esc(source.name)}">${esc(source.name)}</strong><small>${num(source.match_count)} đoạn · ${num(source.covered_words)} từ</small></div><span>${percent(source.similarity)}</span></button>`).join('')}</div>` : '<p class="panel-body">Chưa có đoạn trùng đạt ngưỡng đã chọn.</p>'}
+      ${data.sources.length ? `<div class="result-source-list compact-source-list">${data.sources.map((source,index)=>`<button class="result-source" data-action="select-source" data-source-key="${esc(source.source_key)}"><span class="source-id">${index+1}</span><div><strong title="${esc(source.name)}">${esc(source.name)}</strong><small>${num(source.match_count)} đoạn · ${num(source.covered_words)} từ</small></div><span>${percent(source.similarity)}</span></button>`).join('')}</div>` : `<p class="panel-body">${emptyResult}</p>`}
       <div id="match-navigation" class="comparison-navigation"></div>
       <div class="reader-controls"><label>Hiển thị<select id="reader-format"><option value="formatted">Dễ đọc · chia trang và đoạn</option><option value="raw">Giữ dòng gốc</option></select></label><label class="reader-context-control"><input type="checkbox" id="reader-context" ${data.matches.length ? '' : 'disabled'}> Chỉ đoạn đang chọn và ngữ cảnh</label><span>Trang theo thứ tự tệp PDF; Word/TXT dùng đoạn trích.</span></div>
     </section>

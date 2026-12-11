@@ -94,3 +94,14 @@ Thanh tiến trình mảnh nền tối, viền tím và hai vệt cam chuyển �
 - Kiểm tra hình học ở 390/768/1024/1440 px và soát báo cáo PDF.
 - [Bộ đánh giá mới](QUALITY_EVALUATION.md) công bố WER/CER và precision/recall/F1 trên dữ liệu tổng hợp có đáp án trước. Đây chưa phải độ chính xác tổng quát trên tài liệu thực hoặc tìm nguồn internet. Các ghi chú trước đây về chưa có bộ đo OCR/ảnh được thay thế trong phạm vi mẫu tổng hợp này.
 - Hướng dẫn tái hiện: [REVIEW_QUALITY.md](REVIEW_QUALITY.md).
+
+
+## Tài khoản và phân quyền (11/12/2026)
+
+- Backend: 169 ca đạt, gồm 22 ca xác thực/phân quyền mới. Các ca thuật toán/API cũ dùng cấu hình TESTING; bộ xác thực bật AUTH_ENABLED rõ ràng. Bản chạy thông thường luôn bật xác thực.
+- JavaScript: 22 ca đạt. E2E cũ chạy với phiên đăng nhập quản trị và vẫn đạt luồng kho, OCR, ảnh, đối chiếu, Internet mô phỏng, loại trừ/rà soát, PDF, bộ đánh giá và kho rỗng.
+- E2E tài khoản dùng database tạm và ba tài khoản độc lập: thiết lập quản trị đầu tiên; đăng nhập sai/đúng; cấp tài khoản; tạo kho chung; người dùng chỉ đọc kho chung; kho/lịch sử riêng; chặn ID và đường dẫn báo cáo của người khác; đổi mật khẩu thu hồi phiên khác; đăng xuất; khóa tài khoản; bố cục 390/768/1440 px. Đã soát ảnh giao diện và logo mới.
+- Backend kiểm tra CSRF, Origin, cookie HttpOnly/SameSite, token phiên lưu dạng băm, scrypt, nguồn chọn giả mạo, chuyển kho trái quyền, hủy job của người khác, quyền lượt đánh giá và giới hạn đăng nhập sai.
+- Di trú thử trên bản sao database thực: giữ nguyên 2 kho, 4 tài liệu, 12 lịch sử, 15 đoạn khớp và 3 snapshot nguồn; các bảng rà soát cũ cũng giữ nguyên. Dữ liệu cũ thuộc quản trị đầu tiên, không tự công bố thành kho chung. Database gốc đã được sao lưu.
+- Chạy lại: `.venv\Scripts\python.exe -m pytest backend/tests -q`, `npm test`, `npm run test:e2e`, `npm run test:auth:e2e`. E2E cần Playwright và trình duyệt; có thể dùng PLAYWRIGHT_MODULE/BROWSER_EXECUTABLE.
+- Phạm vi: Windows, SQLite, Edge headless. Chưa kiểm chứng triển khai HTTPS qua mạng hoặc PostgreSQL thực tế trong lần bổ sung này.

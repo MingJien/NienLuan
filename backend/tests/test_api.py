@@ -50,9 +50,33 @@ def test_full_workflow_and_history_survives_source_deletion(client):
 
 def test_empty_library_and_validation(client):
     check=post_file(client,'/api/checks','checked.txt','tôi kiểm tra văn bản hợp lệ')
-    assert check.status_code==422
+    assert check.status_code == 201
+    result = client.get('/api/checks/' + check.json['id']).json
+    assert result['similarity'] == 0
+    assert result['word_count'] == 7
+    assert result['matches'] == []
+    assert result['options']['corpus_count'] == 0
     assert client.get('/api/health').get_json()['status']=='ok'
     assert client.get('/api/overview').get_json()['documents']==0
+
+
+@pytest.mark.parametrize('text,word_count', [('văn', 1), ('văn bản', 2)])
+def test_short_text_is_accepted_and_compared(client, text, word_count):
+    source = post_file(client, '/api/documents', 'source.txt', 'văn bản nguồn hợp lệ', 'files')
+    assert source.status_code == 201
+    check = post_file(client, '/api/checks', 'checked.txt', text)
+    assert check.status_code == 201
+    result = client.get('/api/checks/' + check.json['id']).json
+    assert result['word_count'] == word_count
+    assert result['similarity'] == 0
+    assert result['matches'] == []
+    assert result['options']['corpus_count'] == 1
+
+
+def test_text_without_words_is_rejected_even_in_empty_library(client):
+    check = post_file(client, '/api/checks', 'punctuation.txt', '...?!')
+    assert check.status_code == 422
+    assert client.get('/api/checks').json['total'] == 0
 
 
 def test_cors_restriction(client):

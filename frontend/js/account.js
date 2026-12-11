@@ -1,0 +1,103 @@
+import {api, setCsrfToken} from './api.js';
+import {esc,header,modal,modalHeading,closeModal,showToast} from './ui.js';
+
+export const identity = {user:null};
+const json = (method,body) => ({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const roleLabel = role => role === 'admin' ? 'Quản trị viên' : 'Người dùng';
+let firstRun = false, accounts = [];
+
+function accountBar() {
+  const user = identity.user;
+  document.body.dataset.role = user?.role || '';
+  const box = document.querySelector('#account-summary');
+  if (box) box.innerHTML = user ? `<strong>${esc(user.display_name)}</strong><small>${esc(roleLabel(user.role))} · ${esc(user.username)}</small>` : '';
+  document.querySelector('#admin-nav').hidden = user?.role !== 'admin';
+  document.querySelector('#user-account-label').textContent = user ? user.display_name : 'Tài khoản';
+}
+
+function drawLogin(error = '') {
+  document.body.classList.add('auth-locked');
+  document.querySelector('#modal-root').replaceChildren();
+  const root = document.querySelector('#auth-root');
+  root.hidden = false;
+  root.innerHTML = `<section class="auth-layout"><div class="auth-story"><a class="auth-brand" href="#/" aria-label="Dấu Vết"><img class="brand-symbol" src="assets/brand-mark.svg" alt="" width="64" height="76"><span class="brand-text"><span class="brand-wordmark">Dấu <span>Vết</span></span><small>ĐỐI CHIẾU · TRUY NGUỒN</small></span></a><div class="overline">KHÔNG GIAN ĐỐI CHIẾU TÀI LIỆU</div><h1>Tài liệu của bạn.<br>Nguồn gốc rõ ràng.</h1><p>Đối chiếu từng đoạn văn, tìm về đúng nguồn và lưu lại kết quả trong không gian riêng của bạn.</p><div class="auth-story-note">Kho cá nhân riêng biệt · Lịch sử được lưu · Đối chiếu nguồn minh bạch</div></div><div class="auth-form-side"><form id="auth-login-form" class="auth-card"><div class="overline">${firstRun ? 'BẮT ĐẦU / QUẢN TRỊ' : 'CHÀO MỪNG TRỞ LẠI'}</div><h2>${firstRun ? 'Thiết lập tài khoản đầu tiên' : 'Đăng nhập Dấu Vết'}</h2><p>${firstRun ? 'Tạo quản trị viên để bắt đầu. Tài liệu và lịch sử có sẵn sẽ thuộc tài khoản này.' : 'Đăng nhập để mở kho tài liệu và lịch sử kiểm tra của bạn.'}</p>${firstRun ? '<label>Tên hiển thị<input name="display_name" autocomplete="name" maxlength="100" required></label>' : ''}<label>Tên đăng nhập<input name="username" autocomplete="username" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" required autofocus></label><label>Mật khẩu<input name="password" type="password" autocomplete="${firstRun ? 'new-password' : 'current-password'}" ${firstRun ? 'minlength="10"' : ''} maxlength="128" required></label>${firstRun ? '<label>Nhập lại mật khẩu<input name="confirm_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><small>Mật khẩu từ 10 ký tự. Không dùng mật khẩu mặc định.</small>' : '<small>Tài khoản được quản trị viên cấp. Liên hệ quản trị viên nếu cần đặt lại mật khẩu.</small>'}<p class="account-error" role="alert">${esc(error)}</p><button class="btn btn-copper" type="submit">${firstRun ? 'Tạo quản trị viên và bắt đầu' : 'Đăng nhập'}</button></form></div></section>`;
+}
+
+export async function requireAccount() {
+  let status;
+  try {status = await api('/auth/status');} catch (error) {drawLogin(error.message);return false;}
+  firstRun = status.needs_setup;
+  if (identity.user && status.user && identity.user.id !== status.user.id) {location.reload();return false;}
+  identity.user = status.user;
+  setCsrfToken(status.csrf_token);
+  accountBar();
+  if (!status.user) {drawLogin();return false;}
+  document.body.classList.remove('auth-locked');
+  document.querySelector('#auth-root').hidden = true;
+  return true;
+}
+
+export function renderAccount() {
+  const user = identity.user;
+  return `${header('TÀI KHOẢN / BẢO MẬT','Tài khoản của bạn.','Quản lý mật khẩu và kiểm tra thông tin tài khoản đang sử dụng.')}
+  <div class="account-grid"><section class="panel account-panel"><h2>${esc(user.display_name)}</h2><p>Tên đăng nhập: <strong>${esc(user.username)}</strong></p><p>Vai trò: ${esc(roleLabel(user.role))}</p><p>Kho cá nhân và lịch sử chỉ hiển thị với tài khoản của bạn. Kho dùng chung do quản trị viên quản lý.</p></section><form id="account-password-form" class="panel account-panel"><h2>Đổi mật khẩu</h2><label>Mật khẩu hiện tại<input name="current_password" type="password" autocomplete="current-password" maxlength="128" required></label><label>Mật khẩu mới<input name="new_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><label>Nhập lại mật khẩu mới<input name="confirm_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><p class="field-help">Sau khi đổi, các phiên đăng nhập khác sẽ bị thu hồi.</p><p class="account-error" role="alert"></p><button class="btn btn-primary" type="submit">Lưu mật khẩu mới</button></form></div>`;
+}
+
+export async function renderUsers() {
+  if (identity.user.role !== 'admin') return '<div class="panel account-panel">Bạn không có quyền quản lý tài khoản.</div>';
+  accounts = (await api('/admin/users')).items;
+  return `${header('QUẢN TRỊ / TÀI KHOẢN','Quản lý tài khoản.','Cấp tài khoản, cập nhật quyền, khóa truy cập và đặt lại mật khẩu. Kho cá nhân của người khác được giữ riêng.')}
+  <form id="account-create-form" class="panel account-panel"><h2>Cấp tài khoản mới</h2><div class="account-create-grid"><label>Tên đăng nhập<input name="username" autocomplete="off" minlength="3" maxlength="64" pattern="[A-Za-z0-9_.-]+" required></label><label>Tên hiển thị<input name="display_name" maxlength="100" required></label><label>Mật khẩu ban đầu<input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><label>Vai trò<select name="role"><option value="user">Người dùng</option><option value="admin">Quản trị viên</option></select></label></div><p class="account-error" role="alert"></p><button class="btn btn-primary" type="submit">Tạo tài khoản</button></form>
+  <section class="panel"><div class="panel-head"><div><h2>${accounts.length} tài khoản</h2><p>Khóa tài khoản giữ nguyên tài liệu và lịch sử đã lưu.</p></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>TÀI KHOẢN</th><th>VAI TRÒ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody>${accounts.map(user=>`<tr><td><strong>${esc(user.display_name)}</strong><br><small>${esc(user.username)}</small></td><td>${roleLabel(user.role)}</td><td>${user.is_active ? 'Đang hoạt động' : 'Đã khóa'}</td><td><div class="row-actions"><button class="btn btn-secondary btn-small" data-action="account-edit" data-id="${esc(user.id)}">Cập nhật</button>${user.id !== identity.user.id ? `<button class="btn btn-secondary btn-small" data-action="account-reset" data-id="${esc(user.id)}">Đặt lại mật khẩu</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div></section>`;
+}
+
+export async function accountAction(element) {
+  const action = element.dataset.action;
+  if (!action?.startsWith('account-')) return false;
+  try {
+    if (action === 'account-logout') {
+      element.disabled = true;
+      await api('/auth/logout', json('POST', {}));
+      localStorage.removeItem('dv-active-job');
+      location.replace(location.pathname + '#/');location.reload();
+    } else if (action === 'account-edit' || action === 'account-reset') {
+      const user = accounts.find(row=>row.id === element.dataset.id);
+      if (!user) return true;
+      const editing = action === 'account-edit';
+      modal(`${modalHeading('QUẢN TRỊ / TÀI KHOẢN',editing ? 'Cập nhật tài khoản' : 'Đặt lại mật khẩu')}<form id="account-admin-form" data-id="${esc(user.id)}" data-kind="${editing ? 'edit' : 'reset'}"><div class="dialog-body account-panel"><p>${esc(user.username)}</p>${editing ? `<label>Tên hiển thị<input name="display_name" value="${esc(user.display_name)}" maxlength="100" required></label><label>Vai trò<select name="role" ${user.id === identity.user.id ? 'disabled' : ''}><option value="user" ${user.role === 'user' ? 'selected' : ''}>Người dùng</option><option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Quản trị viên</option></select></label><label class="account-checkbox"><input name="is_active" type="checkbox" ${user.is_active ? 'checked' : ''} ${user.id === identity.user.id ? 'disabled' : ''}> Tài khoản hoạt động</label>` : '<label>Mật khẩu mới<input name="new_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><label>Nhập lại mật khẩu<input name="confirm_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label><p>Các phiên đăng nhập cũ sẽ bị thu hồi.</p>'}<p class="account-error" role="alert"></p></div><div class="dialog-actions"><button type="button" class="btn btn-secondary" data-action="close-modal">Hủy</button><button class="btn btn-primary" type="submit">Lưu thay đổi</button></div></form>`);
+    }
+  } catch (error) {element.disabled=false;showToast(error.message,'error');}
+  return true;
+}
+
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!['auth-login-form','account-password-form','account-create-form','account-admin-form'].includes(form.id)) return;
+  event.preventDefault();
+  const button = form.querySelector('[type="submit"]');
+  const errorBox = form.querySelector('.account-error');
+  const values = Object.fromEntries(new FormData(form));
+  button.disabled = true;errorBox.textContent='';
+  try {
+    const candidate = values.new_password || values.password;
+    if ('confirm_password' in values && candidate !== values.confirm_password) throw new Error('Hai lần nhập mật khẩu chưa khớp.');
+    delete values.confirm_password;
+    if (form.id === 'auth-login-form') {
+      await api(firstRun ? '/auth/setup' : '/auth/login',json('POST',values));
+      localStorage.removeItem('dv-active-job');location.reload();
+    } else if (form.id === 'account-password-form') {
+      await api('/auth/password',json('POST',values));form.reset();showToast('Đã đổi mật khẩu. Các phiên khác đã được thu hồi.');
+    } else if (form.id === 'account-create-form') {
+      await api('/admin/users',json('POST',values));showToast('Đã tạo tài khoản.');window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } else {
+      const id = form.dataset.id;
+      const reset = form.dataset.kind === 'reset';
+      const old = accounts.find(user=>user.id === id);
+      if (!reset) {values.is_active = form.elements.is_active.checked;values.role = form.elements.role.value || old.role;}
+      await api(`/admin/users/${encodeURIComponent(id)}${reset ? '/password' : ''}`,json(reset ? 'POST' : 'PATCH',values));
+      closeModal();showToast('Đã cập nhật tài khoản.');window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
+  } catch (error) {errorBox.textContent=error.message;}
+  finally {button.disabled=false;}
+});
+window.addEventListener('dauvet-auth-expired',()=>location.reload());

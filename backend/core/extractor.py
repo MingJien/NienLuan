@@ -239,8 +239,8 @@ def extract_bytes(name, data, *, is_cancelled=None, on_progress=None):
     if len(content) > MAX_TEXT_CHARS:
         raise DocumentError('Tài liệu quá dài (tối đa 250.000 ký tự được trích xuất).')
     count = len(tokenize(content))
-    if count < 3 and not assets:
-        raise DocumentError('Không tìm thấy đủ văn bản hoặc hình ảnh để phân tích trong tệp.')
+    if count == 0 and not assets:
+        raise DocumentError('Không tìm thấy văn bản hoặc hình ảnh để phân tích trong tệp.')
     return {
         'filename': name, 'file_type': ext[1:].upper(), 'size_bytes': len(data),
         'sha256': hashlib.sha256(data).hexdigest(), 'content': content,

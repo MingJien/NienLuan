@@ -225,14 +225,14 @@ class QualityManager:
             for row in db.scalars(select(QualityRun).where(QualityRun.status.in_(('queued','running','cancelling')))):
                 row.status='failed';row.error='Đánh giá bị gián đoạn do khởi động lại. Có thể chạy lại trên cùng bộ mẫu.'
 
-    def start(self):
+    def start(self, *, owner_id=None):
         if not ocr_available():raise ComparisonError('Thiếu mô hình OCR tiếng Việt/Anh. Cài mô hình trước khi chạy bộ đánh giá.')
         _,_,total=inventory()
         with self.lock:
             with self.sessions.begin() as db:
                 if self.closed or db.scalar(select(QualityRun.id).where(QualityRun.status.in_(('queued','running','cancelling')))):
                     raise ComparisonError('Đã có một lượt đánh giá đang chạy. Hãy đợi hoặc hủy lượt đó.')
-                row=QualityRun(total=total);db.add(row);db.flush();identifier=row.id
+                row=QualityRun(total=total, owner_id=owner_id);db.add(row);db.flush();identifier=row.id
             event=Event();self.events[identifier]=event
             self.executor.submit(self._run,identifier,event)
         return self.get(identifier)
@@ -241,8 +241,8 @@ class QualityManager:
         with self.sessions() as db:
             row=db.get(QualityRun,identifier);return run_dict(row,include_report) if row else None
 
-    def listing(self):
-        with self.sessions() as db:return [run_dict(row) for row in db.scalars(select(QualityRun).order_by(QualityRun.created_at.desc()).limit(20))]
+    def listing(self, *, owner_id=None, scoped=False):
+        with self.sessions() as db:return [run_dict(row) for row in db.scalars(select(QualityRun).where(QualityRun.owner_id == owner_id if scoped else True).order_by(QualityRun.created_at.desc()).limit(20))]
 
     def cancel(self,identifier):
         with self.lock,self.sessions.begin() as db:

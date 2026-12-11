@@ -18,6 +18,11 @@ export function createChecker({state, render, navigate}) {
 
   function busy() {return starting || active(job);}
   function count() {return mode === 'all' ? overview.documents : mode === 'collection' ? collections.find(c=>c.id===collectionId)?.document_count || 0 : selected.size;}
+  function canSubmit() {
+    return !busy() && !!state.checkFile &&
+      (mode !== 'collection' || !!collectionId) &&
+      (mode !== 'selected' || selected.size > 0 || internetEnabled);
+  }
   function fileCopy() {
     const file = state.checkFile;
     if (!file && active(job)) return `<span class="upload-glyph">${icon('file')}</span><strong>${esc(job.filename)}</strong><p>Đang sử dụng tệp đã gửi lên máy chủ</p>`;
@@ -40,7 +45,7 @@ export function createChecker({state, render, navigate}) {
     document.querySelectorAll('#check-form fieldset').forEach(fieldset => {fieldset.disabled = busy();});
     const button = document.querySelector('#start-check');
     if (button) {
-      button.disabled = busy() || !state.checkFile || (count() === 0 && !internetEnabled) || (mode === 'collection' && !collectionId);
+      button.disabled = !canSubmit();
       button.innerHTML = busy() ? '<span class="spinner"></span> Đang xử lý tài liệu...' : `${icon('search')} Bắt đầu kiểm tra ${icon('arrow')}`;
     }
     const summary = document.querySelector('#source-selection-summary');
@@ -195,7 +200,7 @@ export function createChecker({state, render, navigate}) {
   }
 
   async function submit() {
-    if (busy() || !state.checkFile || (!count() && !internetEnabled)) return;
+    if (!canSubmit()) return;
     if (!Number.isInteger(warningReview) || !Number.isInteger(warningHigh) || warningReview<1 || warningReview>=warningHigh || warningHigh>100) {showToast('Ngưỡng cảnh báo cần thỏa 1 ≤ cần xem lại < cao ≤ 100%.','error');return;}
     starting = true;job = null;pollError = '';updateProgress();
     const options = {min_words: state.minWords, warning_review:warningReview, warning_high:warningHigh, internet_enabled:internetEnabled ? 1 : 0, exclusion_rules:JSON.stringify({references:excludeReferences,templates:templateLines.split('\n').map(v=>v.trim()).filter(Boolean)})};

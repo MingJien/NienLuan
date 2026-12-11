@@ -87,6 +87,6 @@ Các phần còn là đề xuất, chưa triển khai:
 3. Tập đánh giá tài liệu thực tế có quyền sử dụng, người gán nhãn độc lập; bộ tổng hợp hiện có chưa thay thế được bước này.
 4. Chọn riêng đoạn để tìm nguồn internet, danh sách nguồn cho phép/loại trừ và hạn mức API.
 5. Giao diện sao lưu/phục hồi và kiểm chứng trên database mới.
-6. Đăng nhập, phân quyền và xác minh người thực hiện thao tác trước khi triển khai nhiều người dùng.
+6. Đăng nhập/phân quyền kho riêng và kho chung đã triển khai trong bản bổ sung; cần đánh giá triển khai HTTPS và vận hành trước khi phục vụ qua mạng.
 7. Di trú schema có phiên bản bằng Alembic khi phát triển tiếp các thay đổi không chỉ thêm bảng.
 8. Xuất bảng tổng hợp nhiều lượt kiểm tra; CSV hiện tại chỉ dành cho bộ đánh giá chất lượng.

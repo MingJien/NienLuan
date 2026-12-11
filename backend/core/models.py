@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, JSON, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, JSON, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
@@ -16,8 +16,45 @@ def utcnow():
     return datetime.now(timezone.utc)
 
 
+
+class User(Base):
+    __tablename__ = 'users'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    username: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default='user')
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    auth_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AuthSession(Base):
+    __tablename__ = 'auth_sessions'
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    csrf_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    auth_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class AuthBootstrap(Base):
+    __tablename__ = 'auth_bootstrap'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey('users.id'), nullable=False)
+
+
+class LoginThrottle(Base):
+    __tablename__ = 'login_throttle'
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    window_started: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
 class Collection(Base):
     __tablename__ = 'collections'
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), nullable=True, index=True)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     name_key: Mapped[str] = mapped_column(String(240), unique=True, nullable=False)
@@ -48,6 +85,7 @@ class Document(Base):
 
 class Check(Base):
     __tablename__ = 'checks'
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), nullable=True, index=True)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
@@ -82,6 +120,7 @@ class Match(Base):
 
 class CheckJob(Base):
     __tablename__ = 'check_jobs'
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), nullable=True, index=True)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
@@ -154,6 +193,7 @@ class ReviewRevision(Base):
 
 class QualityRun(Base):
     __tablename__ = 'quality_runs'
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), nullable=True, index=True)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default='queued', index=True)
     processed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

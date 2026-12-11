@@ -14,7 +14,19 @@ Lần đầu, script tạo môi trường Python, cài thư viện và tải mô
 
 Giao diện và API được phục vụ cùng địa chỉ bằng Waitress. SQLite lưu dữ liệu tại `instance/dauvet.sqlite3`. Chạy `run_backend.bat` cho kết quả tương đương. Các tệp `run_frontend.bat` và `frontend/serve.py` vẫn dùng được nếu muốn chạy giao diện riêng tại cổng 5173.
 
-**Dữ liệu mẫu**. Thêm các tệp `samples/reference_*.txt` qua Kho tài liệu rồi kiểm tra bằng `samples/check_this.txt`. Có thể nạp bằng `.venv\Scripts\python.exe backend\seed_demo.py`. Dữ liệu ứng dụng được lưu sau khi đóng và mở lại.
+**Dữ liệu mẫu**. Thêm các tệp `samples/reference_*.txt` qua Kho tài liệu rồi kiểm tra bằng `samples/check_this.txt`. Có thể nạp bằng `.venv\Scripts\python.exe backend\seed_demo.py --username TEN_DANG_NHAP`. Dữ liệu ứng dụng được lưu sau khi đóng và mở lại.
+
+## Tài khoản, quyền truy cập và dữ liệu cũ
+
+Lần đầu mở ứng dụng, màn hình **Thiết lập tài khoản đầu tiên** yêu cầu tạo quản trị viên (tên đăng nhập 3–64 ký tự không dấu, mật khẩu 10–128 ký tự). Không có tài khoản hoặc mật khẩu mặc định. Dữ liệu trước khi có đăng nhập được giữ nguyên và gán riêng cho quản trị viên đầu tiên; không tự chuyển thành kho dùng chung.
+
+- **Mọi tài khoản:** đăng nhập/đăng xuất, đổi mật khẩu tại **Tài khoản & mật khẩu**, quản lý kho và lịch sử riêng; đọc và đối chiếu với nguồn dùng chung. Không đọc được tài liệu, snapshot nguồn, báo cáo, nhận xét, thống kê hoặc lượt xử lý của tài khoản khác dù biết ID/đường dẫn.
+- **Quản trị viên:** thêm tài khoản, sửa tên hiển thị/vai trò, khóa/mở khóa và đặt lại mật khẩu tại **Quản lý tài khoản**. Không tự khóa/hạ quyền tài khoản đang dùng. Không có quyền đọc kho cá nhân của người khác.
+- **Kho dùng chung:** quản trị viên chọn tùy chọn này khi **Tạo kho**; mọi tài khoản được đọc/đối chiếu, chỉ quản trị viên được thêm, sửa, chuyển hoặc xóa tài liệu trong kho chung. Kho cá nhân mặc định riêng tư. Phạm vi kho không đổi trực tiếp sau khi tạo; việc chuyển tài liệu sang kho chung là thao tác công bố có chủ đích.
+- **Phiên và mật khẩu:** mật khẩu băm scrypt; cookie phiên HttpOnly/SameSite=Strict, token chỉ lưu dạng băm trong database, thời hạn 12 giờ. Yêu cầu sửa dữ liệu cần CSRF token và được kiểm tra Origin. Đăng xuất thu hồi phiên hiện tại; đổi/đặt lại mật khẩu, đổi vai trò hoặc khóa tài khoản thu hồi các phiên cũ. Đăng nhập sai 8 lần cho cùng tài khoản/địa chỉ bị giới hạn 15 phút.
+- **Nhật ký rà soát:** các thay đổi mới lưu ID tài khoản thực hiện. Nhật ký cũ được giữ nguyên.
+
+Tài khoản do quản trị viên cấp; chưa có tự đăng ký hoặc khôi phục qua email. Ứng dụng mặc định chạy localhost. Khi triển khai qua mạng cần cấu hình HTTPS, cookie Secure, tên miền được tin cậy và sao lưu; có xác thực không đồng nghĩa đã nghiệm thu triển khai công khai.
 
 ## Cấu hình PostgreSQL
 
@@ -30,6 +42,7 @@ Chạy `bash scripts/run_backend.sh` từ thư mục dự án rồi mở http://
 
 - **Kho tài liệu:** upload nhiều tệp (tối đa 12/lượt), trích xuất TXT, DOCX, PDF có lớp văn bản hoặc scan, PNG/JPG; xem, tìm, phân trang, xóa. Bắt buộc chọn hoặc tạo kho trước khi lưu. Tránh nạp trùng SHA-256 trong cùng kho; cùng tệp có thể thuộc các kho khác nhau.
 - **Kiểm tra:** tải tài liệu cần kiểm tra, chọn ngưỡng độ dài đoạn khớp 4–24 từ, chọn toàn bộ thư viện, một kho cụ thể hoặc đánh dấu các nguồn riêng. Danh sách hỗ trợ tìm kiếm và phân trang, hiển thị số nguồn cùng tổng số từ đã chọn.
+- **Trường hợp biên:** văn bản hợp lệ ngắn hơn ngưỡng trả 0%. Kiểm tra nội bộ trên toàn bộ kho hoặc kho cụ thể đang rỗng trả 0% cho tài liệu có văn bản và ghi rõ 0 nguồn. Chế độ chọn tài liệu vẫn yêu cầu chọn ít nhất một nguồn nội bộ khi tắt tìm Internet.
 - **Tiến trình:** theo dõi số nguồn đã xử lý, hủy lượt đang chờ/đang chạy, tiếp tục theo dõi sau khi tải lại trang. Lượt đã hủy được dừng trên máy chủ.
 - **OCR và hình ảnh:** nhận diện chữ Việt/Anh trong scan, ảnh và ảnh nhúng DOCX; đối chiếu ảnh gần giống qua pHash, màu và cấu trúc. Kết quả ảnh tách riêng tỷ lệ trùng chữ.
 - **Thông tin tài liệu:** sửa tên hiển thị, tác giả, năm, mô tả, nhãn; chuyển kho. Xóa kho chỉ khi đã trống.
@@ -58,7 +71,7 @@ Ví dụ: A trùng 300 từ, B trùng 200 từ, 100 từ giao nhau trên tài li
 - Tối đa 30 trang/ảnh cần OCR mỗi tệp; 60 ảnh so khớp; 20 triệu điểm ảnh/ảnh hoặc trang ở 300 DPI. Chỉ so ảnh gần giống về hình dạng/màu, chưa nhận diện cùng ý nghĩa, cắt xén lớn, xoay ảnh hoặc biểu đồ vector.
 - 6 MB/tệp, tối đa 22 MB/tổng yêu cầu upload; nội dung trích xuất tối đa 250.000 ký tự/tệp; PDF tối đa 200 trang.
 - Giới hạn một lượt gồm 160.000 cặp khởi đầu/nguồn, 15.000 đoạn khớp, 5.000.000 bước mở rộng và 8.000.000 ký tự trích đoạn. Khi chạm giới hạn, ứng dụng trả thông báo để chia nhỏ đầu vào và giữ nguyên lịch sử đã lưu.
-- Backend và frontend mặc định chỉ lắng nghe trên **127.0.0.1**, không công khai trong mạng LAN. Ứng dụng phục vụ cùng origin và hỗ trợ giao diện phát triển tại cổng 5173/5500. Yêu cầu sửa dữ liệu từ origin khác bị từ chối. Không có tài khoản, phân quyền, mã hóa dữ liệu ở trạng thái lưu trữ hoặc xử lý đồng thời quy mô lớn. Không triển khai ra Internet khi chưa bổ sung xác thực và hardening.
+- Backend và frontend mặc định chỉ lắng nghe trên **127.0.0.1**, không công khai trong mạng LAN. Ứng dụng phục vụ cùng origin và hỗ trợ giao diện phát triển tại cổng 5173/5500. Yêu cầu sửa dữ liệu từ origin khác bị từ chối. Có tài khoản và phân quyền kho riêng/kho chung; chưa có mã hóa dữ liệu ở trạng thái lưu trữ hoặc xử lý đồng thời quy mô lớn. Không triển khai ra Internet khi chưa cấu hình HTTPS, cookie Secure và hardening phù hợp.
 - Mọi tài liệu và lịch sử đều lưu cục bộ trong cơ sở dữ liệu lựa chọn; dữ liệu có thể chứa thông tin nhạy cảm, cần sao lưu và kiểm soát máy tính sử dụng.
 - Báo cáo PDF sử dụng font hỗ trợ Unicode có sẵn trong hệ điều hành (Arial/Tahoma/DejaVu). Nếu máy không có bất kỳ font được hỗ trợ nào, dấu tiếng Việt có thể không hiển thị đầy đủ trong PDF, dù giao diện vẫn đúng.
 
@@ -155,7 +168,7 @@ Tệp cũ chưa có bản đồ trang/đoạn cần tải lại tệp gốc vào
 4. Hệ thống lấy tối đa ba cụm 18 từ từ đầu/giữa/cuối văn bản đã trích xuất, tìm tối đa sáu URL và đọc HTML/TXT/PDF/DOCX công khai. So khớp toàn bộ nội dung đọc được, không chấm tỷ lệ dựa riêng vào snippet tìm kiếm.
 5. Kết quả lưu URL, thời điểm truy cập, phạm vi và lỗi từng nguồn. Trang bị chặn/đăng nhập/CAPTCHA/HTTP 403 không được vượt qua. Kết quả không bao phủ toàn bộ internet, không phải tìm kiếm ngược ảnh trên toàn mạng.
 
-Hiện tích hợp đã kiểm thử với dịch vụ tìm kiếm mô phỏng; bộ tải nội dung công khai được kiểm chứng thật bằng trang Python.org và PDF mẫu `basicapi.pdf` của Mozilla. Cần cấu hình API key để nghiệm thu tìm kiếm Brave thật. Không có khóa hoặc mọi nguồn đều lỗi mà không có nguồn nội bộ thì không tạo kết quả 0% giả.
+Hiện tích hợp đã kiểm thử với dịch vụ tìm kiếm mô phỏng; bộ tải nội dung công khai được kiểm chứng thật bằng trang Python.org và PDF mẫu `basicapi.pdf` của Mozilla. Cần cấu hình API key để nghiệm thu tìm kiếm Brave thật. Nếu bật tìm Internet mà không đọc được nguồn web nào và phạm vi không có nguồn nội bộ, lượt kiểm tra báo lỗi.
 
 ## Loại trừ, rà soát và đánh giá chất lượng (21/11/2026)
 

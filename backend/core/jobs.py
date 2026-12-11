@@ -60,7 +60,7 @@ class CheckJobs:
                 active = db.scalar(select(func.count()).select_from(CheckJob).where(CheckJob.status.in_(ACTIVE_STATUSES)))
                 if self.closed or active >= 4:
                     raise ComparisonError('Hàng đợi đã đầy. Hãy đợi hoặc hủy lượt kiểm tra đang chạy.')
-                job = CheckJob(filename=data['filename'], content=data.get('content', ''), options={**options, 'phase': 'extract' if '_raw' in data else 'compare'},
+                job = CheckJob(owner_id=options.get('owner_id'), filename=data['filename'], content=data.get('content', ''), options={**options, 'phase': 'extract' if '_raw' in data else 'compare'},
                                total_sources=len(metadata))
                 db.add(job)
                 db.flush()
@@ -87,10 +87,10 @@ class CheckJobs:
                 value['selected_sources'] = job.options.get('selected_sources', [])
             return value
 
-    def list_active(self):
+    def list_active(self, *, owner_id=None, scoped=False):
         with self.sessions() as db:
             return [job_dict(job) for job in db.scalars(
-                select(CheckJob).where(CheckJob.status.in_(ACTIVE_STATUSES)).order_by(CheckJob.created_at.desc())
+                select(CheckJob).where(CheckJob.status.in_(ACTIVE_STATUSES), CheckJob.owner_id == owner_id if scoped else True).order_by(CheckJob.created_at.desc())
             )]
 
     def cancel(self, identifier):

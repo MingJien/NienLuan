@@ -117,6 +117,36 @@ def test_async_progress_and_full_snapshot_survive_source_deletion(app):
         assert client.get('/api/check-jobs/' + job['id']).json['check_id'] is None
 
 
+@pytest.mark.parametrize('text,word_count', [('a', 1), ('a b', 2)])
+def test_async_short_text_returns_zero_with_valid_sources(app, text, word_count):
+    with app.test_client() as client:
+        seed(client)
+        submitted = post(client, '/api/check-jobs', text)
+        assert submitted.status_code == 202
+        job = wait_for(client, submitted.json['id'])
+        assert job['status'] == 'completed', job
+        check = client.get('/api/checks/' + job['check_id']).json
+        assert check['word_count'] == word_count
+        assert check['similarity'] == 0
+        assert check['options']['corpus_count'] == 2
+
+
+def test_async_check_in_empty_collection_completes_with_zero_sources(app):
+    with app.test_client() as client:
+        seed(client)
+        empty = client.post('/api/collections', json={'name': 'Kho rỗng'}).json
+        submitted = post(client, '/api/check-jobs', 'a b c d e f', source_collection_id=empty['id'])
+        assert submitted.status_code == 202
+        job = wait_for(client, submitted.json['id'])
+        assert job['status'] == 'completed', job
+        assert job['processed_sources'] == job['total_sources'] == 0
+        assert job['progress'] == 100
+        check = client.get('/api/checks/' + job['check_id']).json
+        assert check['similarity'] == 0
+        assert check['matches'] == []
+        assert check['options']['total_corpus_count'] == 2
+
+
 def test_default_all_sources_preserves_union_rate(app):
     with app.test_client() as client:
         seed(client)

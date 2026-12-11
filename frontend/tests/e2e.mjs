@@ -17,6 +17,16 @@ await new Promise(resolve => portFinder.listen(0, '127.0.0.1', resolve));
 const port = portFinder.address().port;
 await new Promise(resolve => portFinder.close(resolve));
 const base = `http://127.0.0.1:${port}`;
+let apiCookie = '', apiCSRF = '';
+const nativeFetch = globalThis.fetch;
+globalThis.fetch = async (url, options = {}) => {
+  const headers = new Headers(options.headers || {});
+  if (String(url).startsWith(base + '/api/') && apiCookie) {
+    headers.set('Cookie', apiCookie);
+    if (apiCSRF) headers.set('X-CSRF-Token', apiCSRF);
+  }
+  return nativeFetch(url, {...options, headers});
+};
 const python = process.env.DAUVET_PYTHON || join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const server = spawn(python, ['backend/tests/browser_server.py'], {
   cwd: root, env: {...process.env, PORT: String(port), E2E_INTERNET:'1', DATABASE_URL: 'sqlite:///' + join(temporary, 'browser.sqlite').replaceAll('\\', '/')},
@@ -37,6 +47,12 @@ try {
   assert.ok(ready, 'Server did not become ready: ' + log);
   browser = await chromium.launch({headless: true, executablePath: process.env.BROWSER_EXECUTABLE});
   const context = await browser.newContext({viewport: {width: 1440, height: 1000}, acceptDownloads: true, reducedMotion: 'reduce'});
+  const setup = await fetch(base + '/api/auth/setup', {method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username:'e2e_admin',display_name:'Quản trị kiểm thử',password:'E2E-only-password-2026'})});
+  assert.equal(setup.status,200);
+  apiCSRF = (await setup.json()).csrf_token;
+  apiCookie = setup.headers.get('set-cookie').split(';')[0];
+  await context.addCookies([{name:'dauvet_session',value:apiCookie.split('=')[1],domain:'127.0.0.1',path:'/api',httpOnly:true,sameSite:'Strict'}]);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));
@@ -449,8 +465,27 @@ try {
   await page.waitForFunction(()=>document.querySelector('.quality-run-state h2')?.textContent==='Đã hủy');
   await page.locator('#quality-run-picker').selectOption(qualityData.id);
   await page.locator('.quality-case-table').waitFor();
+
+  const emptyCollection = await (await fetch(base + '/api/collections', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Kho thử rỗng'}),
+  })).json();
+  await page.goto(base + '/#/check');
+  await page.locator('#source-collection').waitFor();
+  await page.locator('#check-file-input').setInputFiles({
+    name: 'tai-lieu-ngan.txt', mimeType: 'text/plain', buffer: Buffer.from('văn bản'),
+  });
+  await page.locator('#internet-enabled').uncheck();
+  await page.locator('input[name="source-mode"][value="selected"]').check();
+  await page.locator('[data-action="clear-sources"]').click();
+  assert.ok(await page.locator('#start-check').isDisabled());
+  await page.locator('input[name="source-mode"][value="collection"]').check();
+  await page.locator('#source-collection').selectOption(emptyCollection.id);
+  await page.locator('#start-check').click();
+  await page.getByText('Phạm vi kiểm tra không có tài liệu nguồn.').waitFor();
+  assert.equal(await page.locator('.result-score strong').textContent(), '0,0%');
+  await page.screenshot({path: join(output, 'empty-scope-result.png'), fullPage: true});
   assert.deepEqual(errors, []);
-  console.log('PASS library, OCR, images, internet mock, exclusions, match review, audit, quality run/cancel, PDF and responsive layout');
+  console.log('PASS library, OCR, images, internet mock, exclusions, match review, audit, quality run/cancel, PDF, responsive layout and empty scope');
 } finally {
   if (browser) await browser.close();
   server.kill();

@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from .locations import locate
 from .matcher import ComparisonError, merge_ranges, tokenize
+from .auth import actor_id
 from .models import CheckAnalysis, CheckReview, MatchReview, ReviewRevision, utcnow
 
 STATUSES = {'unreviewed':'Chưa rà soát', 'valid_citation':'Trích dẫn hợp lệ',
@@ -156,7 +157,7 @@ def initialize_review(db,check,rules):
     exclusions,notices=automatic_exclusions(check.content,rules)
     state=CheckReview(check_id=check.id,version=0,rules={**rules,'notices':notices},exclusions=exclusions)
     db.add(state)
-    db.add(ReviewRevision(check_id=check.id,version=0,action='created',payload={'rules':rules,'exclusions':exclusions}))
+    db.add(ReviewRevision(check_id=check.id,version=0,action='created',payload={'rules':rules,'exclusions':exclusions,'actor_id':check.owner_id}))
     return state
 
 
@@ -219,5 +220,5 @@ def mutate_review(db,check,payload):
     state.version=current+1;state.updated_at=utcnow();db.flush()
     after=read_review(db,check)
     db.add(ReviewRevision(check_id=check.id,version=state.version,action=action,
-                          payload={**audit,'before':before['summary'],'after':after['summary']}))
+                          payload={**audit,'actor_id':actor_id() or check.owner_id,'before':before['summary'],'after':after['summary']}))
     return after
