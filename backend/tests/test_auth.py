@@ -64,6 +64,41 @@ def environment(tmp_path):
     engine,sessions = app.extensions['dauvet_database'];sessions.remove();engine.dispose()
 
 
+def test_local_demo_login_respects_accounts_and_permissions(environment):
+    app, admin, *_ = environment
+    app.config.update(DEMO_QUICK_LOGIN=True, DEMO_ADMIN_PASSWORD=PASSWORD, DEMO_USER_PASSWORD=PASSWORD)
+    users = {}
+    for role in ('admin', 'user'):
+        response = admin.post('/api/admin/users', json={'username': role + '_demo', 'display_name': role,
+                                                       'role': role, 'password': PASSWORD})
+        assert response.status_code == 201
+        users[role] = response.json
+    for role in ('admin', 'user'):
+        client = app.test_client()
+        accounts = client.get('/api/auth/status').json['quick_login_accounts']
+        assert accounts == [{'role': 'admin', 'username': 'admin_demo'}, {'role': 'user', 'username': 'user_demo'}]
+        response = client.post('/api/auth/demo-login', json={'role': role, 'username': 'admin'})
+        assert response.status_code == 200
+        assert response.json['user']['username'] == role + '_demo'
+        assert client.get('/api/admin/users').status_code == (200 if role == 'admin' else 403)
+        assert client.post('/api/collections', json={'name': 'Missing CSRF'}).status_code == 403
+    client = app.test_client()
+    assert client.post('/api/auth/demo-login', json={'role': 'owner'}).status_code == 404
+    assert client.get('/api/auth/status', environ_overrides={'REMOTE_ADDR': '192.168.1.4'}).json['quick_login_accounts'] == []
+    assert client.post('/api/auth/demo-login', json={'role': 'admin'}, environ_overrides={'REMOTE_ADDR': '192.168.1.4'}).status_code == 404
+    assert client.post('/api/auth/demo-login', json={'role': 'admin'}, headers={'Origin': 'https://example.com'}).status_code == 403
+    app.config['DEMO_QUICK_LOGIN'] = False
+    assert client.get('/api/auth/status').json['quick_login_accounts'] == []
+    assert client.post('/api/auth/demo-login', json={'role': 'admin'}).status_code == 404
+    app.config['DEMO_QUICK_LOGIN'] = True
+    assert admin.post('/api/admin/users/' + users['user']['id'] + '/password', json={'new_password': PASSWORD + '-changed'}).status_code == 200
+    assert client.post('/api/auth/demo-login', json={'role': 'user'}).status_code == 401
+    assert admin.patch('/api/admin/users/' + users['admin']['id'], json={'display_name': 'Admin', 'role': 'user', 'is_active': True}).status_code == 200
+    assert client.post('/api/auth/demo-login', json={'role': 'admin'}).status_code == 404
+    assert admin.patch('/api/admin/users/' + users['user']['id'], json={'display_name': 'User', 'role': 'user', 'is_active': False}).status_code == 200
+    assert client.post('/api/auth/demo-login', json={'role': 'user'}).status_code == 404
+
+
 @pytest.mark.parametrize('path', ['/api/collections','/api/documents','/api/checks','/api/check-jobs','/api/overview',
                                   '/api/evaluation','/api/evaluation/dataset.json','/api/admin/users',
                                   '/api/checks/unknown/report.pdf','/api/checks/unknown/review/history'])
@@ -119,6 +154,8 @@ def test_shared_sources_are_read_only_for_users_and_managed_by_admins(environmen
     assert alice.post('/api/collections',json={'name':'Published','is_shared':True}).status_code == 403
     shared=admin.collection('Nguồn chung',True)
     doc=admin.upload(shared).json['added'][0]
+    assert doc['publication_status'] == 'approved'
+    assert doc['published_collection_id'] == shared['id']
     for user in (alice,bob):
         listed=user.get('/api/collections').json['items']
         assert any(c['id']==shared['id'] and c['is_shared'] and not c['can_write'] for c in listed)
@@ -129,7 +166,11 @@ def test_shared_sources_are_read_only_for_users_and_managed_by_admins(environmen
         assert user.delete('/api/collections/'+shared['id']).status_code == 403
         result=user.check(source_collection_id=shared['id'])
         assert result.status_code == 201 and result.json['similarity'] == 100
-    assert admin.patch('/api/documents/'+doc['id'],json={'title':'New title'}).status_code == 200
+    edited=admin.patch('/api/documents/'+doc['id'],json={'title':'New title'})
+    assert edited.status_code == 200
+    assert edited.json['publication_status'] == 'approved'
+    assert edited.json['published_collection_id'] == shared['id']
+    assert bob.get('/api/documents/'+doc['id']).json['title'] == 'New title'
     assert alice.get('/api/checks').json['total'] == bob.get('/api/checks').json['total'] == 1
     assert admin.get('/api/checks').json['total'] == 0
 

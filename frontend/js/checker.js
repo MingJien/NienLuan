@@ -1,10 +1,13 @@
 import {api, uploadForm} from './api.js';
 import {esc, icon, num, percent, fileIcon, formatBytes, header, showToast} from './ui.js';
 import {updateScanProgress} from './scan-progress.js';
+import {createCheckFilePreview} from './check-file-preview.js';
+import {documentOrigin} from './publication.js';
 
 const active = job => job && ['queued', 'running', 'cancelling'].includes(job.status);
 
 export function createChecker({state, render, navigate}) {
+  const filePreview = createCheckFilePreview();
   let mode = 'all';
   let collections = [], collectionId = '';
   let internetEnabled = false, internet = {configured:false};
@@ -15,7 +18,6 @@ export function createChecker({state, render, navigate}) {
   let sources = {items: [], total: 0, page: 1, limit: 20};
   let page = 1, search = '', sourceRequest = 0, searchTimer;
   let job = null, starting = false, resumed = false, pollTimer, pollVersion = 0, pollError = '';
-
   function busy() {return starting || active(job);}
   function count() {return mode === 'all' ? overview.documents : mode === 'collection' ? collections.find(c=>c.id===collectionId)?.document_count || 0 : selected.size;}
   function canSubmit() {
@@ -28,14 +30,14 @@ export function createChecker({state, render, navigate}) {
     if (!file && active(job)) return `<span class="upload-glyph">${icon('file')}</span><strong>${esc(job.filename)}</strong><p>Đang sử dụng tệp đã gửi lên máy chủ</p>`;
     if (!file) return `<span class="upload-glyph">${icon('upload')}</span><strong>Kéo thả tệp vào đây, hoặc bấm để chọn</strong><p>TXT, DOCX, PDF scan, PNG hoặc JPG</p><small>TỐI ĐA 6 MB / TÀI LIỆU · OCR VIỆT / ANH</small>`;
     const extension = file.name.split('.').pop().toUpperCase();
-    return `<div class="file-chosen">${fileIcon(['TXT', 'DOCX', 'PDF', 'PNG', 'JPG', 'JPEG'].includes(extension) ? extension : 'FILE')}<div><strong title="${esc(file.name)}">${esc(file.name)}</strong><small>${formatBytes(file.size)} · Bấm để thay tệp</small></div>${icon('check')}</div>`;
+    return `<div class="check-preview-file"><div class="file-chosen">${fileIcon(['TXT', 'DOCX', 'PDF', 'PNG', 'JPG', 'JPEG'].includes(extension) ? extension : 'FILE')}<div><strong title="${esc(file.name)}">${esc(file.name)}</strong><small>${formatBytes(file.size)}</small></div></div><button class="btn btn-secondary btn-small" type="button" data-action="replace-check-file">Thay tệp</button></div>${filePreview.markup()}`;
   }
 
   function sourceList() {
     const pages = Math.max(1, Math.ceil(sources.total / sources.limit));
     return `<div class="source-picker-list">${sources.items.length ? sources.items.map(source => `
       <label class="source-picker-row"><input type="checkbox" data-source-id="${esc(source.id)}" ${mode !== 'selected' || selected.has(source.id) ? 'checked' : ''} ${mode !== 'selected' ? 'disabled' : ''}>
-      ${fileIcon(source.file_type)}<span><strong title="${esc(source.filename)}">${esc(source.title || source.filename)}</strong><small>${esc(source.collection_name)} · ${num(source.word_count)} từ · ${formatBytes(source.size_bytes)}</small></span></label>`).join('') : '<p class="picker-empty">Không tìm thấy tài liệu nguồn.</p>'}</div>
+      ${fileIcon(source.file_type)}<span><strong title="${esc(source.filename)}">${esc(source.title || source.filename)}</strong><small>${esc(source.collection_name)} · ${num(source.word_count)} từ · ${formatBytes(source.size_bytes)}</small>${documentOrigin(source)}</span></label>`).join('') : '<p class="picker-empty">Không tìm thấy tài liệu nguồn.</p>'}</div>
       <div class="source-picker-pages"><span>${page} / ${pages} · ${num(sources.total)} tài liệu</span><div>
       <button type="button" class="btn btn-secondary btn-small" data-action="source-page" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>Trước</button>
       <button type="button" class="btn btn-secondary btn-small" data-action="source-page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>Sau</button></div></div>`;
@@ -108,6 +110,7 @@ export function createChecker({state, render, navigate}) {
     localStorage.removeItem('dv-active-job');
     if (job.status === 'completed' && job.check_id && announce) {
       state.checkFile = null;
+      filePreview.select(null);
       if (state.route === '/check') navigate('/result/' + job.check_id);
       else showToast('Đã kiểm tra xong. Mở trang Kiểm tra tài liệu để xem kết quả.');
     }
@@ -171,6 +174,9 @@ export function createChecker({state, render, navigate}) {
     const values = await Promise.all([api('/overview'), api(`/documents?page=${page}&limit=20&q=${encodeURIComponent(search)}&collection_id=${encodeURIComponent(collectionId)}`), api('/collections'), api('/health')]);
     overview = values[0];sources = values[1];collections = values[2].items;
     internet = values[3].internet || {configured:false};
+    if (!internet.configured) internetEnabled = false;
+    if (mode === 'collection' && !collections.some(c => c.id === collectionId)) collectionId = '';
+    filePreview.select(state.checkFile);
     render(version, `${header('BỘ CÔNG CỤ / 01', 'Kiểm tra trùng lặp.', 'Chọn tài liệu cần kiểm tra, xác định phạm vi nguồn và theo dõi quá trình đối chiếu.')}
       <form id="check-form" class="check-workspace">
         <section class="panel form-panel"><div class="panel-head"><div><h2>1. Tài liệu và tham số</h2><p>Tải tệp cần đối chiếu với kho nội bộ</p></div></div>
@@ -179,10 +185,10 @@ export function createChecker({state, render, navigate}) {
           <div class="form-divider"></div><div class="range-row"><label for="match-range">Độ dài đoạn khớp tối thiểu</label><span class="range-value" id="range-value">${state.minWords} từ</span></div>
           <input type="range" id="match-range" min="4" max="24" value="${state.minWords}" step="1"><div class="range-ends"><span>4 từ</span><span>24 từ</span></div>
           <div class="hint-strip">${icon('info')}<span>Tỷ lệ tính trên tài liệu kiểm tra. Vị trí trùng với nhiều nguồn được tính một lần.</span></div>
-          <details class="check-exclusion-options"><summary>Quy tắc loại trừ nội dung (tùy chọn)</summary><label><input id="check-exclude-references" type="checkbox" ${excludeReferences ? 'checked' : ''}> Mục tài liệu tham khảo theo tiêu đề</label><label class="input-label">Nội dung mẫu: mỗi dòng một cụm từ<textarea id="check-template-lines" rows="3" maxlength="24000" placeholder="Mỗi mẫu 4–256 từ, tối đa 12 mẫu">${esc(templateLines)}</textarea></label><p>Tỷ lệ gốc vẫn giữ nguyên. Bạn có thể xem và khôi phục từng vùng sau khi kiểm tra; trích dẫn hợp lệ cần rà soát thủ công.</p></details>
+          <details id="check-advanced" class="ui-group check-advanced" data-ui-group><summary>Cài đặt nâng cao <small>Loại trừ · cảnh báo · Internet</small></summary><div class="ui-group-body"><details class="check-exclusion-options"><summary>Quy tắc loại trừ nội dung (tùy chọn)</summary><label><input id="check-exclude-references" type="checkbox" ${excludeReferences ? 'checked' : ''}> Mục tài liệu tham khảo theo tiêu đề</label><label class="input-label">Nội dung mẫu: mỗi dòng một cụm từ<textarea id="check-template-lines" rows="3" maxlength="24000" placeholder="Mỗi mẫu 4–256 từ, tối đa 12 mẫu">${esc(templateLines)}</textarea></label><p>Tỷ lệ gốc vẫn giữ nguyên. Bạn có thể xem và khôi phục từng vùng sau khi kiểm tra; trích dẫn hợp lệ cần rà soát thủ công.</p></details>
           <details class="check-warning-options"><summary>Ngưỡng mức độ cảnh báo</summary><div class="warning-inputs"><label>Cần xem lại từ (%)<input id="warning-review" type="number" min="1" max="99" value="${warningReview}"></label><label>Cao từ (%)<input id="warning-high" type="number" min="2" max="100" value="${warningHigh}"></label></div><p>Ngưỡng tham khảo; được lưu cùng kết quả và không tự kết luận đạo văn.</p></details>
           <div class="internet-control"><label><input id="internet-enabled" type="checkbox" ${internetEnabled ? 'checked' : ''} ${internet.configured ? '' : 'disabled'}> Tìm thêm nguồn trên internet</label><p>${internet.configured ? 'Khi bật, tối đa 3 đoạn ngắn được gửi tới Brave Search để tìm và đọc tối đa 6 nguồn công khai. Không tải toàn bộ tệp lên dịch vụ tìm kiếm.' : 'Chưa cấu hình dịch vụ tìm kiếm trên máy này.'}</p>${internet.configured ? '' : '<details><summary>Cách bật tìm kiếm tự động</summary><p>Thêm BRAVE_SEARCH_API_KEY vào tệp .env của dự án rồi khởi động lại. Không đưa khóa vào mã giao diện hoặc kho Git.</p></details>'}</div>
-          <button class="btn btn-copper check-submit" type="submit" id="start-check">Bắt đầu kiểm tra</button>
+          </div></details><button class="btn btn-copper check-submit" type="submit" id="start-check">Bắt đầu kiểm tra</button>
         </fieldset></section>
         <section class="panel source-picker"><div class="panel-head"><div><h2>2. Chọn nguồn đối chiếu</h2><p>${num(overview.documents)} tài liệu trong kho</p></div><a href="#/library" class="text-link">Quản lý kho</a></div>
           <fieldset class="source-picker-body"><div class="source-mode">
@@ -220,6 +226,7 @@ export function createChecker({state, render, navigate}) {
     if (busy()) return;
     if (job && !active(job)) job = null;
     state.checkFile = file;
+    filePreview.select(file);
     const copy = document.querySelector('#check-drop-copy');
     if (copy) copy.innerHTML = fileCopy();
     document.querySelector('#check-drop')?.classList.toggle('selected', !!file);
@@ -262,6 +269,22 @@ export function createChecker({state, render, navigate}) {
   }
 
   async function action(element) {
+    if (element.dataset.action === 'new-check') {
+      if (busy()) {showToast('Hãy đợi hoặc hủy lượt đang chạy trước khi kiểm tra mới.','error');return true;}
+      clearTimeout(pollTimer);pollVersion++;job=null;pollError='';
+      state.checkFile=null;filePreview.select(null);selected.clear();
+      mode='all';collectionId='';search='';page=1;
+      excludeReferences=false;templateLines='';internetEnabled=false;warningReview=15;warningHigh=30;
+      localStorage.removeItem('dv-active-job');navigate('/check');return true;
+    }
+    if (element.dataset.action === 'replace-check-file') {
+      if (!busy()) document.querySelector('#check-file-input')?.click();
+      return true;
+    }
+    if (element.dataset.action === 'retry-check-preview') {
+      if (!busy()) await filePreview.retry();
+      return true;
+    }
     if (element.dataset.action === 'cancel-job') {
       element.disabled = true;
       try {receive(await api(`/check-jobs/${job.id}/cancel`, {method: 'POST'}));}

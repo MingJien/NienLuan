@@ -37,7 +37,9 @@ export function highlightText(content, matches, preferredSourceKey = null, selec
         const primary = active.get(selectedMatchId)
           || list.find(match => match.source_key === preferredSourceKey) || list[0];
         const sourceCount = new Set(list.map(match => match.source_key)).size;
-        if (options.source) segment = `<em class="source-highlight focused" role="button" tabindex="0" data-action="select-match" data-match="${esc(primary.id)}">${chunk}</em>`;
+        if (options.source) {
+          if (!excluded.size) segment = `<em class="source-highlight focused" role="button" tabindex="0" data-action="select-match" data-match="${esc(primary.id)}">${chunk}</em>`;
+        }
         else {
           segment = `<mark data-action="select-match" data-match="${esc(primary.id)}" title="${sourceCount} nguồn · ${list.length} đoạn khớp" class="${sourceCount > 1 ? 'multi-source' : ''}" role="button" tabindex="0">${chunk}</mark>`;
           if (options.citations && primary._citationAtEnd && position === primary.end_char) {
@@ -74,8 +76,10 @@ export function renderSourceText(match, source, options) {
   if (options) {
     const mapped = {...match, start_char: match.source_start_char - source.content_offset,
       end_char: match.source_end_char - source.content_offset};
+    const exclusions=(options.exclusions || []).map(item=>({...item,
+      start_char:item.start_char-source.content_offset,end_char:item.end_char-source.content_offset}));
     return (source.deleted ? '<p class="source-archive-note">Nguồn đã xóa khỏi kho. Đang xem bản lưu khi kiểm tra.</p>' : '')
-      + renderDocumentText(source.content, [mapped], source.layout || {}, {...options, source:true, selectedMatchId:match.id});
+      + renderDocumentText(source.content, [mapped], source.layout || {}, {...options, exclusions, source:true, selectedMatchId:match.id});
   }
   const characters = Array.from(source.content);
   const start = Math.max(0, match.source_start_char - source.content_offset);

@@ -35,12 +35,13 @@
     <symbol id="i-file-check" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10l-7-7Z"/><path d="M13 3v7h7m-13 6 3 3 5-5"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 6.5M3 4v7h7"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1.3 1-2 1.5-2 3m0 4h.01"/></symbol>
   </svg>
   <div class="shell" id="shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand-wrap">
-        <a href="#/" class="brand" aria-label="Dấu Vết – trang tổng quan"><img class="brand-symbol" src="assets/brand-mark.svg" alt="" width="40" height="48"><span class="brand-text"><span class="brand-wordmark">Dấu <span>Vết</span></span><small>ĐỐI CHIẾU · TRUY NGUỒN</small></span></a>
+        <a href="#/" class="brand" aria-label="Dấu Vết – trang tổng quan"><img class="brand-logo" src="assets/brand-logo-transparent.png" alt="Dấu Vết — Đối chiếu · Truy nguồn" width="1956" height="804" decoding="async"></a>
       </div>
       <div class="workspace-name"><span class="workspace-avatar">DV</span><div id="account-summary"><strong>Đang xác thực</strong><small>Kho tài liệu cá nhân</small></div><span class="workspace-chevron">⌄</span></div>
       <div class="nav-section-label">KHÔNG GIAN LÀM VIỆC</div>
@@ -50,21 +51,25 @@
         <a class="nav-item" data-nav="library" href="#/library"><svg class="icon"><use href="#i-layers"/></svg><span>Kho tài liệu</span></a>
         <a class="nav-item" data-nav="history" href="#/history"><svg class="icon"><use href="#i-clock"/></svg><span>Lịch sử kiểm tra</span></a>
       </nav>
-      <div class="nav-section-label section-gap">HỆ THỐNG</div>
-      <nav class="sidebar-nav" aria-label="Cấu hình">
+      <nav class="sidebar-nav"><a class="nav-item" data-nav="notifications" href="#/notifications"><svg class="icon"><use href="#i-bell"/></svg><span>Thông báo</span></a></nav>
+      <details class="sidebar-group" id="tools-nav-group"><summary>Công cụ hỗ trợ</summary><nav class="sidebar-nav" aria-label="Công cụ hỗ trợ">
         <a class="nav-item" data-nav="evaluation" href="#/evaluation"><svg class="icon"><use href="#i-file-check"/></svg><span>Đánh giá chất lượng</span></a>
         <a class="nav-item" data-nav="method" href="#/method"><svg class="icon"><use href="#i-sliders"/></svg><span>Phương pháp & cài đặt</span></a>
-        <a class="nav-item" data-nav="account" href="#/account"><svg class="icon"><use href="#i-sliders"/></svg><span>Tài khoản & mật khẩu</span></a>
+      </nav></details>
+      <nav class="sidebar-nav account-navigation"><a class="nav-item" data-nav="account" href="#/account"><svg class="icon"><use href="#i-sliders"/></svg><span>Tài khoản & mật khẩu</span></a></nav>
+      <details class="sidebar-group" id="admin-nav-group" open hidden><summary>Quản trị hệ thống</summary><nav class="sidebar-nav" aria-label="Quản trị hệ thống">
         <a class="nav-item" data-nav="users" id="admin-nav" href="#/admin/users" hidden><svg class="icon"><use href="#i-layers"/></svg><span>Quản lý tài khoản</span></a>
-      </nav>
+        <a class="nav-item" data-nav="documents" id="admin-documents-nav" href="#/admin/documents" hidden><svg class="icon"><use href="#i-file"/></svg><span>Quản lý tài liệu</span></a>
+        <a class="nav-item" data-nav="activity" id="admin-activity-nav" href="#/admin/activity" hidden><svg class="icon"><use href="#i-clock"/></svg><span>Nhật ký tài liệu</span></a>
+      </nav></details>
       <div class="sidebar-bottom"><button class="account-logout" data-action="account-logout">Đăng xuất</button>
-        <div class="sidebar-tip"><div class="tip-symbol">✳</div><div class="tip-title">Truy vết từng câu chữ.</div><p>Kiểm tra rõ ràng, trích nguồn minh bạch, dữ liệu ở lại trên máy của bạn.</p><a href="#/method">Tìm hiểu phương pháp <span>↗</span></a></div>
+        <details class="sidebar-tip"><summary>Về Dấu Vết</summary><p>Kiểm tra rõ ràng, trích nguồn minh bạch, dữ liệu ở lại trên máy của bạn.</p><a href="#/method">Tìm hiểu phương pháp <span>↗</span></a></details>
         <div class="sidebar-status"><span class="status-led" id="status-led"></span><span id="status-label">Đang kết nối máy chủ</span><span class="status-local">LOCAL</span></div>
       </div>
     </aside>
     <div class="mobile-scrim" id="mobile-scrim"></div>
     <section class="main-area">
-      <header class="topbar"><button class="icon-button mobile-menu" data-action="menu" aria-label="Mở điều hướng"><svg class="icon"><use href="#i-menu"/></svg></button><div class="breadcrumb"><span>DẤU VẾT</span><span class="crumb-divider">/</span><strong id="breadcrumb-current">Tổng quan</strong></div><div class="topbar-right"><span class="topbar-version">PHIÊN BẢN 1.0</span><span class="topbar-separator"></span><span class="topbar-date" id="today"></span><a class="topbar-account" href="#/account" id="user-account-label">Tài khoản</a></div></header>
+      <header class="topbar"><button class="icon-button mobile-menu" data-action="menu" aria-label="Mở điều hướng"><svg class="icon"><use href="#i-menu"/></svg></button><div class="breadcrumb"><span>DẤU VẾT</span><span class="crumb-divider">/</span><strong id="breadcrumb-current">Tổng quan</strong></div><div class="topbar-right"><span class="topbar-version">PHIÊN BẢN 1.0</span><span class="topbar-separator"></span><span class="topbar-date" id="today"></span><div class="notification-center"><button type="button" class="notifications-link" id="notifications-link" data-action="notice-toggle" aria-label="Thông báo" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifications-popover"><svg class="icon"><use href="#i-bell"/></svg><span id="notification-count" hidden>0</span></button><section class="notice-popover" id="notifications-popover" role="dialog" aria-label="Thông báo chưa xem" hidden></section></div><a class="topbar-account" href="#/account" id="user-account-label">Tài khoản</a></div></header>
       <main id="app" class="app-content"><div class="initial-loader"><span class="spinner"></span>Đang mở không gian làm việc...</div></main>
       <footer class="app-footer"><span>© 2026 DẤU VẾT STUDIO</span><span>Chính xác ở từng đoạn trùng. Rõ ràng ở từng nguồn.</span></footer>
     </section>

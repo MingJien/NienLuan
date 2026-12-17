@@ -50,7 +50,7 @@ def metadata_values(data, filename=None):
         value = data.get('publication_year')
         if value in ('', None):
             value = None
-        elif isinstance(value, bool) or not str(value).isdigit() or not 1000 <= int(value) <= 2100:
+        elif type(value) not in (int, str) or len(str(value)) != 4 or not str(value).isdecimal() or not 1000 <= int(value) <= 2100:
             raise DocumentError('Năm xuất bản phải từ 1000 đến 2100 hoặc để trống.')
         else:
             value = int(value)
@@ -74,8 +74,9 @@ def upload_metadata(form, filenames):
 
 
 def collection_dict(db, collection):
+    from .auth import collection_documents
     count, words = db.execute(select(func.count(), func.coalesce(func.sum(Document.word_count), 0))
-                             .where(Document.collection_id == collection.id)).one()
+                             .where(collection_documents(collection))).one()
     from .auth import can_write_collection
     return {'is_shared': collection.is_shared, 'can_write': can_write_collection(collection), 'id': collection.id, 'name': collection.name, 'description': collection.description,
             'document_count': count, 'word_count': words}

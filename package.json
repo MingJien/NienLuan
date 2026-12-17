@@ -5,7 +5,10 @@
   "scripts": {
     "test": "node --test frontend/tests/*.test.mjs",
     "test:e2e": "node frontend/tests/e2e.mjs",
-    "test:auth:e2e": "node frontend/tests/auth-e2e.mjs"
+    "test:auth:e2e": "node frontend/tests/auth-e2e.mjs",
+    "test:documents:e2e": "node frontend/tests/documents-e2e.mjs",
+    "test:history:e2e": "node frontend/tests/history-e2e.mjs",
+    "test:preview:e2e": "node frontend/tests/preview-e2e.mjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

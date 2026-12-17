@@ -72,6 +72,17 @@ class Document(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     word_count: Mapped[int] = mapped_column(Integer, nullable=False)
     collection_id: Mapped[str] = mapped_column(ForeignKey('collections.id', ondelete='RESTRICT'), nullable=False, index=True)
+    uploader_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), nullable=True, index=True)
+    uploader_role: Mapped[str] = mapped_column(String(16), nullable=False, default='user')
+    visibility: Mapped[str] = mapped_column(String(16), nullable=False, default='private')
+    publication_status: Mapped[str] = mapped_column(String(16), nullable=False, default='private', index=True)
+    published_collection_id: Mapped[str | None] = mapped_column(ForeignKey('collections.id', ondelete='RESTRICT'), nullable=True, index=True)
+    review_note: Mapped[str] = mapped_column(Text, nullable=False, default='')
+    reviewed_by: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    original_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    file_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     title: Mapped[str] = mapped_column(String(255), default='', nullable=False)
     author: Mapped[str] = mapped_column(String(255), default='', nullable=False)
     publication_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -79,8 +90,71 @@ class Document(Base):
     tags: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     assets: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     extraction: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
-    collection: Mapped[Collection] = relationship(lazy='joined')
+    collection: Mapped[Collection] = relationship(foreign_keys=[collection_id], lazy='joined')
+    published_collection: Mapped[Collection | None] = relationship(foreign_keys=[published_collection_id], lazy='joined')
+    uploader: Mapped[User | None] = relationship(foreign_keys=[uploader_id], lazy='joined')
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class DocumentFile(Base):
+    """Original bytes are separate from list/search queries and extracted text."""
+    __tablename__ = 'document_files'
+    document_id: Mapped[str] = mapped_column(ForeignKey('documents.id', ondelete='CASCADE'), primary_key=True)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class DocumentVersion(Base):
+    __tablename__ = 'document_versions'
+    __table_args__ = (UniqueConstraint('document_id', 'version_no'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    document_id: Mapped[str] = mapped_column(ForeignKey('documents.id', ondelete='CASCADE'), nullable=False, index=True)
+    version_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    word_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False, deferred=True)
+    assets: Mapped[list] = mapped_column(JSON, nullable=False, default=list, deferred=True)
+    extraction: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, deferred=True)
+    metadata_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    original: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
+    original_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    reason: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class DocumentAudit(Base):
+    __tablename__ = 'document_audit'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey('documents.id', ondelete='SET NULL'), nullable=True, index=True)
+    document_key: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    actor_username: Mapped[str] = mapped_column(String(64), nullable=False, default='')
+    actor_role: Mapped[str] = mapped_column(String(16), nullable=False, default='system')
+    action: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
+class Notification(Base):
+    __tablename__ = 'notifications'
+    __table_args__ = (UniqueConstraint('recipient_id', 'event_id'),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    recipient_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey('document_audit.id', ondelete='CASCADE'), nullable=False)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey('documents.id', ondelete='SET NULL'), nullable=True)
+    audience: Mapped[str] = mapped_column(String(16), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
 
 class Check(Base):
@@ -97,6 +171,13 @@ class Check(Base):
     options: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     matches: Mapped[list['Match']] = relationship('Match', cascade='all, delete-orphan', back_populates='check', order_by='Match.start_char')
+
+
+class CheckFile(Base):
+    """Original target bytes retained for a later check by the same account."""
+    __tablename__ = 'check_files'
+    check_id: Mapped[str] = mapped_column(ForeignKey('checks.id', ondelete='CASCADE'), primary_key=True)
+    payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class Match(Base):

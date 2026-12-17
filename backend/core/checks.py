@@ -1,28 +1,26 @@
 """Shared source selection and atomic result storage for both check entry points."""
 import json
 
-from sqlalchemy import func, insert, literal, select
-from sqlalchemy.orm import defer
+from sqlalchemy import case, func, insert, literal, select
+from sqlalchemy.orm import aliased, defer
 
 from .matcher import ComparisonError
-from .models import Check, CheckAnalysis, CheckSource, Collection, Document, Match
+from .models import Check, CheckAnalysis, CheckSource, Collection, Document, Match, User
 from .locations import match_reference, source_reference
 from .review import EMPTY_RULES, initialize_review
 
 
 def select_sources(db, form, *, allow_empty_selection=False):
-    from .auth import actor_id, document_scope
+    from .auth import actor_id, document_scope, collection_documents
     query = select(Document.id, Document.filename, Document.title, Document.word_count, Document.sha256,
-                   Document.collection_id, Collection.name.label('collection_name')).join(Collection).where(document_scope()).order_by(Document.id)
+                   Document.collection_id, case((Document.published_collection_id.is_not(None), 'Kho chung'), else_=Collection.name).label('collection_name')).join(Collection, Document.collection_id == Collection.id).where(document_scope()).order_by(Document.id)
     total = db.scalar(select(func.count()).select_from(Document).where(document_scope())) or 0
     mode = 'all'
     collection_id = form.get('source_collection_id')
     if collection_id:
         from .catalog import required_collection
-        required_collection(db, collection_id)
-        if not db.get(Collection, collection_id):
-            raise ComparisonError('Kho nguồn đã chọn không tồn tại.')
-        query = query.where(Document.collection_id == collection_id)
+        collection = required_collection(db, collection_id)
+        query = query.where(collection_documents(collection))
         mode = 'collection'
     if 'source_ids' in form:
         mode = 'selected'
@@ -45,16 +43,23 @@ def select_sources(db, form, *, allow_empty_selection=False):
 
 
 def snapshot_sources(db, identifiers, *, job_id=None, check_id=None):
+    published_collection = aliased(Collection)
     build_json = func.json_object if db.bind.dialect.name == 'sqlite' else func.json_build_object
     extraction = func.json(Document.extraction) if db.bind.dialect.name == 'sqlite' else Document.extraction
     reference = build_json('title', Document.title, 'filename', Document.filename, 'author', Document.author,
                            'year', Document.publication_year, 'file_type', Document.file_type,
-                           'collection_name', Collection.name, 'extraction', extraction)
+                           'collection_name', func.coalesce(published_collection.name, Collection.name),
+                           'origin_collection_name', Collection.name,
+                           'is_shared_source', Document.published_collection_id.is_not(None),
+                           'uploader_name', func.coalesce(User.display_name, ''),
+                           'uploader_username', func.coalesce(User.username, ''), 'extraction', extraction)
     db.execute(insert(CheckSource).from_select(
         ['job_id', 'check_id', 'document_id', 'source_key', 'source_name', 'content', 'word_count', 'assets', 'reference'],
         select(literal(job_id), literal(check_id), Document.id, Document.id,
                Document.filename, Document.content, Document.word_count, Document.assets, reference)
-        .join(Collection).where(Document.id.in_(identifiers)),
+        .join(Collection, Document.collection_id == Collection.id)
+        .outerjoin(published_collection, Document.published_collection_id == published_collection.id)
+        .outerjoin(User, Document.uploader_id == User.id).where(Document.id.in_(identifiers)),
     ))
 
 

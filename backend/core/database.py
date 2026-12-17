@@ -39,6 +39,8 @@ def setup_database(project_root: Path, database_url: str | None = None):
     Base.metadata.create_all(engine)
     from .migrations import upgrade
     upgrade(engine)
+    from .document_history import initialize_versions
+    initialize_versions(engine)
     # create_all skips indexes on pre-existing tables. Apply additive indexes to
     # existing installations too, keeping documents and historical checks intact.
     for table in Base.metadata.sorted_tables:

@@ -3,9 +3,13 @@ import {requireAccount,renderAccount,renderUsers,accountAction} from './account.
 import {renderDocumentText, renderMatchDetail, renderSourceText} from './result.js';
 import {renderResultPage, renderMatchReference} from './result-view.js';
 import {createChecker} from './checker.js';
+import {compactLayout,rememberGroups} from './compact-layout.js';
 import {createCatalog} from './catalog.js';
+import {createManagedDocuments} from './managed-documents.js';
+import {createNotifications} from './notifications.js';
+import {createDocumentHistory} from './document-history.js';
 import {createEvaluation} from './evaluation.js';
-import {createReview,renderReviewPanel,renderMatchReview,REVIEW_LABELS} from './review.js';
+import {createReview,renderReviewPanel,renderReviewSettings,renderRecheckStatus,renderMatchReview} from './review.js';
 import {icon,esc,num,percent,formatBytes,dateTime,shortDate,fileIcon,header,empty,skeleton,scorePill,scoreClass,progress,showToast,modal,closeModal,modalHeading} from './ui.js';
 
 const app = document.querySelector('#app');
@@ -20,14 +24,18 @@ let sourceLoadVersion = 0;
 const sourceCache = new Map();
 const checker = createChecker({state, render: setContent, navigate: go});
 const catalog = createCatalog({state, render: setContent, refresh: go});
+const managedDocuments = createManagedDocuments({state, render: setContent, refresh: go});
+const notifications = createNotifications({state,render:setContent,navigate:go});
+const documentHistory = createDocumentHistory({state,render:setContent,navigate:go});
 const reviewer = createReview({state,onUpdated:updateReview});
 const evaluator = createEvaluation({state,render:setContent});
 
 function go(path) { const target = '#' + path; if (window.location.hash === target) route(); else window.location.hash = target; }
 function activeNavigation(path) {
-  const section = path.startsWith('/admin/') ? 'users' : path === '/account' ? 'account' : path.startsWith('/result/') ? 'history' : path.startsWith('/check') ? 'check' : path.startsWith('/library') ? 'library' : path.startsWith('/history') ? 'history' : path.startsWith('/evaluation') ? 'evaluation' : path.startsWith('/method') ? 'method' : 'home';
+  const section = path === '/notifications' ? 'notifications' : path === '/admin/activity' ? 'activity' : path.startsWith('/admin/documents') ? 'documents' : path.startsWith('/admin/') ? 'users' : path === '/account' ? 'account' : path.startsWith('/result/') ? 'history' : path.startsWith('/check') ? 'check' : path.startsWith('/library') ? 'library' : path.startsWith('/history') ? 'history' : path.startsWith('/evaluation') ? 'evaluation' : path.startsWith('/method') ? 'method' : 'home';
   document.querySelectorAll('[data-nav]').forEach(el => el.classList.toggle('active', el.dataset.nav === section));
-  const labels = {account:'Tài khoản & mật khẩu',users:'Quản lý tài khoản',home:'Tổng quan',check:'Kiểm tra tài liệu',library:'Kho tài liệu',history:'Lịch sử kiểm tra',method:'Phương pháp & cài đặt',evaluation:'Đánh giá chất lượng'};
+  document.querySelectorAll('.sidebar-group').forEach(group=>{if(group.querySelector('[data-nav].active'))group.open=true;});
+  const labels = {notifications:'Thông báo',activity:'Nhật ký tài liệu',documents:'Quản lý tài liệu',account:'Tài khoản & mật khẩu',users:'Quản lý tài khoản',home:'Tổng quan',check:'Kiểm tra tài liệu',library:'Kho tài liệu',history:'Lịch sử kiểm tra',method:'Phương pháp & cài đặt',evaluation:'Đánh giá chất lượng'};
   document.querySelector('#breadcrumb-current').textContent = path.startsWith('/result/') ? 'Kết quả đối chiếu' : labels[section];
   document.querySelector('#shell').classList.remove('menu-open');
 }
@@ -42,23 +50,35 @@ async function health() {
   }
 }
 async function route() {
-  const path = decodeURIComponent((window.location.hash || '#/').slice(1)) || '/';
+  notifications.close();
+  const rawPath = (window.location.hash || '#/').slice(1);
+  let path;
+  try {path = decodeURIComponent(rawPath) || '/';}
+  catch {path = rawPath;}
   const version = ++requestVersion;
   const focused = document.activeElement;
-  const searchFocus = ['document-search', 'history-search'].includes(focused?.id)
+  const searchFocus = ['document-search', 'history-search', 'managed-search','journal-search'].includes(focused?.id)
     ? {id: focused.id, start: focused.selectionStart, end: focused.selectionEnd} : null;
   state.route = path;
   activeNavigation(path);
+  rememberGroups(app);
   app.innerHTML = skeleton();
   window.scrollTo({top:0,behavior:'instant'});
   try {
-    if (!await requireAccount() || version !== requestVersion) return;
+    if (!await requireAccount()){notifications.stop();return;}
+    if(version !== requestVersion)return;
+    notifications.start();
     if (path === '/') await showOverview(version);
     else if (path === '/check') await showChecker(version);
+    else if (path === '/notifications') await notifications.show(version);
+    else if (path === '/admin/activity') await documentHistory.showJournal(version);
+    else if (path.startsWith('/library/document/')) {await catalog.show(version);if(version===requestVersion)await catalog.openDocument(path.slice('/library/document/'.length));}
+    else if (path.startsWith('/admin/documents/')) {await managedDocuments.show(version);if(version===requestVersion)await managedDocuments.openDocument(path.slice('/admin/documents/'.length),'preview');}
     else if (path === '/library') await showLibrary(version);
     else if (path === '/history') await showHistory(version);
     else if (path === '/evaluation') await evaluator.show(version);
     else if (path === '/account') setContent(version, renderAccount());
+    else if (path === '/admin/documents') await managedDocuments.show(version);
     else if (path === '/admin/users') setContent(version, await renderUsers());
     else if (path === '/method') await showMethod(version);
     else if (path.startsWith('/result/')) await showResult(path.slice('/result/'.length), version);
@@ -73,7 +93,7 @@ async function route() {
     health();
   }
 }
-function setContent(version, html) {if(version === requestVersion) app.innerHTML = html;}
+function setContent(version, html) {if(version === requestVersion) {rememberGroups(app);app.innerHTML = html;compactLayout(app);}}
 const newCheckButton = `<a href="#/check" class="btn btn-primary">${icon('file-check')} Kiểm tra tài liệu ${icon('arrow')}</a>`;
 function recentCheckItem(c) {
   return `<button class="activity-item" data-action="open-result" data-id="${esc(c.id)}"><span class="activity-icon">${icon('file-check')}</span><span class="activity-info"><strong>${esc(c.filename)}</strong><small>${dateTime(c.created_at)} · ${num(c.word_count)} từ</small></span><span class="activity-score">${percent(c.similarity)}</span>${icon('chevron')}</button>`;
@@ -115,26 +135,32 @@ async function showResult(id, version) {
   const data = await api('/checks/' + encodeURIComponent(id));
   if (version !== requestVersion) return;
   state.check = data;
-  state.selectedMatchId = data.matches[0]?.id || null;
-  state.selectedSourceKey = null;state.reviewFilter = 'all';
+  state.remainingOnly=!!data.review?.recheck;
+  state.selectedMatchId = remainingMatches(data.matches)[0]?.id || null;
+  state.selectedSourceKey = null;
   sourceCache.clear();
   sourceLoadVersion++;
   state.readerFormatted = true;state.readerContext = false;
   setContent(version, renderResultPage(data));
-  selectMatch(state.selectedMatchId);
+  updateReview(data.review);
+}
+function remainingMatches(matches) {
+  return state.remainingOnly?matches.filter(match=>(state.check?.review?.effective_match_words?.[match.id]??match.word_count)>0):matches;
 }
 function visibleMatches(matches) {
-  return matches.filter(match=>(!state.selectedSourceKey || match.source_key===state.selectedSourceKey)
-    && (!state.reviewFilter || state.reviewFilter==='all' || (match.review?.status || 'unreviewed')===state.reviewFilter));
+  return remainingMatches(matches).filter(match=>!state.selectedSourceKey || match.source_key===state.selectedSourceKey);
 }
 function updateReview(next) {
-  if (!state.check) return;
-  const rulesOpen=document.querySelector('#review-rules')?.open;
+  if (!state.check || !next) return;
+  const openDetails=['review-settings','review-rules','review-exclusions'].filter(id=>document.getElementById(id)?.open);
   const {entries,...review}=next;
+  if((review.recheck?.round||0)>(state.check.review?.recheck?.round||0))state.remainingOnly=true;
   state.check.review=review;
-  state.check.matches=state.check.matches.map(match=>({...match,review:entries?.[match.id] || {status:'unreviewed',comment:''}}));
+  state.check.matches=state.check.matches.map(match=>({...match,review:entries?.[match.id] || match.review || {status:'unreviewed',comment:''}}));
+  document.querySelector('#recheck-status').innerHTML=renderRecheckStatus(review,state.remainingOnly);
   document.querySelector('#review-workspace').innerHTML=renderReviewPanel(review);
-  if(document.querySelector('#review-rules'))document.querySelector('#review-rules').open=!!rulesOpen;
+  document.querySelector('#review-settings-panel').innerHTML=renderReviewSettings(review);
+  openDetails.forEach(id=>{const node=document.getElementById(id);if(node)node.open=true;});
   const visible=visibleMatches(state.check.matches);
   const selected=visible.find(match=>match.id===state.selectedMatchId) || visible[0];
   if(selected)selectMatch(selected.id,false);
@@ -142,18 +168,20 @@ function updateReview(next) {
     state.selectedMatchId=null;sourceLoadVersion++;
     document.querySelector('#match-navigation').innerHTML=matchNavigation(state.check.matches,null);
     document.querySelector('#match-reference').hidden=true;document.querySelector('#match-review-panel').hidden=true;
-    document.querySelector('#marked-document').innerHTML=renderDocumentText(state.check.content,state.check.matches,state.check.layout,{formatted:state.readerFormatted,exclusions:review.exclusions});
-    document.querySelector('#match-detail').textContent='Không có đoạn phù hợp bộ lọc. Chọn trạng thái khác để tiếp tục rà soát.';
+    document.querySelector('#marked-document').innerHTML=renderDocumentText(state.check.content,remainingMatches(state.check.matches),state.check.layout,{formatted:state.readerFormatted,exclusions:review.exclusions});
+    document.querySelector('#target-view-position').textContent=state.remainingOnly?'Nội dung đã loại trừ vẫn được giữ để đối chiếu.':'Không có đoạn được chọn';
+    document.querySelector('#source-view-name').textContent='Chưa chọn đoạn khớp';
+    document.querySelector('#source-view-status').textContent='';
+    document.querySelector('#match-detail').textContent=state.remainingOnly&&!remainingMatches(state.check.matches).length?'Không còn đoạn trùng trong phần nội dung được tính. Có thể xem các đoạn gốc hoặc khôi phục vùng loại trừ.':'Không có đoạn trùng trong nguồn đang chọn. Chọn nguồn khác để tiếp tục đối chiếu.';
   }
 }
 function matchNavigation(matches, id) {
   const visible = visibleMatches(matches);
   const index = visible.findIndex(match => match.id === id);
-  return '<div class="match-navigation"><label for="match-picker">Chọn đoạn đối chiếu (' + num(visible.length) + ')</label>'
-    + '<label class="review-filter-label">Trạng thái rà soát<select id="review-filter"><option value="all">Tất cả trạng thái</option>' + Object.entries(REVIEW_LABELS).map(([key,label])=>'<option value="'+key+'"'+(state.reviewFilter===key?' selected':'')+'>'+label+'</option>').join('') + '</select></label>'
+  return '<div class="match-navigation"><label for="match-picker">Đoạn trùng · ' + num(visible.length) + '</label>'
     + '<select id="match-picker"'+(!visible.length?' disabled':'')+'>' + visible.map((match, i) =>
       '<option value="' + esc(match.id) + '"' + (match.id === id ? ' selected' : '') + '>'
-      + (i + 1) + '. ' + esc(REVIEW_LABELS[match.review?.status || 'unreviewed']) + ' · ' + esc(match.source_name) + ' · ' + num(match.word_count) + ' từ · nguồn '
+      + 'Đoạn ' + (i + 1) + ' · ' + num(state.remainingOnly?(state.check.review?.effective_match_words?.[match.id]??match.word_count):match.word_count) + (state.remainingOnly?' từ còn trùng · ':' từ · ')
       + esc(match.reference?.source?.label || (num(match.source_start_char + 1) + '–' + num(match.source_end_char))) + '</option>').join('') + '</select>'
     + '<div class="match-controls"><button class="btn btn-secondary btn-small" data-action="previous-match"' + (index <= 0 ? ' disabled' : '') + '>Đoạn trước</button>'
     + '<button class="btn btn-secondary btn-small" data-action="next-match"' + (index >= visible.length - 1 ? ' disabled' : '') + '>Đoạn tiếp</button></div>'
@@ -167,24 +195,23 @@ function centerPassage(container, marker) {
 async function selectMatch(id, shouldScroll = true) {
   const data = state.check;
   const match = data?.matches.find(item => item.id === id);
-  if (!match) return;
+  if (!match || (state.remainingOnly&&!remainingMatches([match]).length)) return;
   const version = ++sourceLoadVersion;
   if (state.selectedSourceKey && state.selectedSourceKey !== match.source_key) state.selectedSourceKey = null;
-  if (state.reviewFilter && state.reviewFilter!=='all' && (match.review?.status || 'unreviewed')!==state.reviewFilter) state.reviewFilter='all';
   state.selectedMatchId = id;
   const navigation = document.querySelector('#match-navigation');
   if (navigation) navigation.innerHTML = matchNavigation(data.matches, id);
   const paper = document.querySelector('#marked-document');
   document.querySelector('.comparison-panes')?.classList.toggle('is-context', !!state.readerContext);
-  if (paper) paper.innerHTML = renderDocumentText(data.content, data.matches, data.layout, {formatted:state.readerFormatted,context:state.readerContext,preferredSourceKey:match.source_key,selectedMatchId:id,exclusions:data.review?.exclusions});
+  if (paper) paper.innerHTML = renderDocumentText(data.content, remainingMatches(data.matches), data.layout, {formatted:state.readerFormatted,context:state.readerContext,preferredSourceKey:match.source_key,selectedMatchId:id,exclusions:data.review?.exclusions});
   const reference = document.querySelector('#match-reference');
-  if (reference) {reference.hidden=false;reference.innerHTML = renderMatchReference(match);}
+  if (reference) {const open=reference.querySelector('details')?.open;reference.hidden=false;reference.innerHTML = renderMatchReference(match,open);}
   const reviewPanel=document.querySelector('#match-review-panel');
-  if(reviewPanel){reviewPanel.hidden=!data.review;reviewPanel.innerHTML=renderMatchReview(match,!!document.querySelector('.selected-review-form')?.open);}
+  if(reviewPanel){reviewPanel.hidden=!data.review;reviewPanel.innerHTML=renderMatchReview(match,!!document.querySelector('.selected-review-form')?.open,!!data.review?.summary.compatible);}
   const targetPosition = document.querySelector('#target-view-position');
   if (targetPosition) targetPosition.textContent = 'Vị trí đoạn đang chọn · ' + (match.reference?.target?.label || 'văn bản trích xuất');
   document.querySelectorAll('#marked-document mark').forEach(element => element.classList.toggle('focused', element.dataset.match === id));
-  document.querySelectorAll('.result-source').forEach(element => element.classList.toggle('active', element.dataset.sourceKey === match.source_key));
+  document.querySelectorAll('.result-source').forEach(element => {const selected=element.dataset.sourceKey === match.source_key;element.classList.toggle('active',selected);element.setAttribute('aria-pressed',String(selected));});
   if (shouldScroll) centerPassage(paper, paper?.querySelector('mark.focused'));
   const detail = document.querySelector('#match-detail');
   const title = document.querySelector('#source-view-name');
@@ -194,7 +221,7 @@ async function selectMatch(id, shouldScroll = true) {
   title.title = match.source_name;
   status.textContent = 'Đang tải văn bản nguồn...';
   detail.innerHTML = renderMatchDetail(match);
-  const key = data.id + '/' + match.source_key;
+  const key = data.id + '/' + match.id + '/' + (data.review?.version || 0);
   try {
     let source = sourceCache.get(key);
     if (!source) {
@@ -205,7 +232,8 @@ async function selectMatch(id, shouldScroll = true) {
       }
     }
     if (version !== sourceLoadVersion || state.route !== '/result/' + data.id) return;
-    detail.innerHTML = renderSourceText(match, source, {formatted:state.readerFormatted,context:state.readerContext});
+    detail.innerHTML = renderSourceText(match, source, {formatted:state.readerFormatted,context:state.readerContext,
+      exclusions:state.remainingOnly?source.exclusions:[]});
     const labels = {snapshot: 'Bản văn bản được lưu khi kiểm tra', library: 'Văn bản nguồn hiện có trong kho', excerpt: 'Lịch sử cũ · trích đoạn nguồn đã lưu', internet: 'Nguồn internet · bản nội dung đã đọc'};
     status.textContent = (match.reference?.source?.label ? match.reference.source.label + ' · ' : '') + labels[source.mode];
     centerPassage(detail, detail.querySelector('.source-highlight'));
@@ -228,6 +256,9 @@ async function showMethod(version) {
 async function handleAction(element) {
   if (await evaluator.action(element)) return;
   if (await reviewer.action(element)) return;
+  if (await notifications.action(element)) return;
+  if (await documentHistory.action(element)) return;
+  if (await managedDocuments.action(element)) return;
   if (await accountAction(element)) return;
   if (await catalog.action(element)) return;
   if (await checker.action(element)) return;
@@ -243,11 +274,12 @@ async function handleAction(element) {
   }
   if (action === 'select-match') {selectMatch(element.dataset.match, true);return;}
   if (action === 'select-source') {
-    const match = state.check?.matches.find(m => m.source_key === element.dataset.sourceKey);
+    const match = remainingMatches(state.check?.matches||[]).find(m => m.source_key === element.dataset.sourceKey);
     if (match) { state.selectedSourceKey = match.source_key; selectMatch(match.id); }
+    else showToast('Các đoạn trùng của nguồn này đã được loại trừ. Bấm Xem các đoạn gốc để đối chiếu.');
     return;
   }
-  if (action === 'all-matches') {state.selectedSourceKey = null;selectMatch(state.selectedMatchId, false);return;}
+  if (action === 'all-matches') {state.selectedSourceKey = null;updateReview(state.check.review);return;}
   if (action === 'previous-match' || action === 'next-match') {
     const matches = visibleMatches(state.check.matches);
     const index = matches.findIndex(match => match.id === state.selectedMatchId);
@@ -281,20 +313,23 @@ document.addEventListener('click', async e => {
   if(e.target.id==='mobile-scrim'){document.querySelector('#shell').classList.remove('menu-open');return;}
   const action = e.target.closest('[data-action]');
   if(!action) return;
+  if(action.dataset.action==='select-match'&&action.closest('#marked-document')&&!window.getSelection()?.isCollapsed)return;
+  if(action.dataset.action === 'notice-all') e.preventDefault();
   if(action.classList.contains('modal-backdrop') && e.target!==action) return;
   if(action.dataset.action === 'close-modal' && e.target.closest('.dialog') && action.classList.contains('modal-backdrop')) return;
   await handleAction(action);
 });
 
 document.addEventListener('change', e => {
+  if(documentHistory.change(e.target))return;
+  if(managedDocuments.change(e.target))return;
   if(e.target.id==='quality-run-picker'){evaluator.change(e.target).catch(error=>showToast(error.message,'error'));return;}
   if(e.target.dataset.exclusionId){reviewer.change(e.target);return;}
-  if(e.target.id==='review-filter'){state.reviewFilter=e.target.value;updateReview({...state.check.review,entries:Object.fromEntries(state.check.matches.filter(m=>m.review).map(m=>[m.id,m.review]))});return;}
   if (e.target.id === 'reader-format' || e.target.id === 'reader-context') {
     state.readerFormatted = document.querySelector('#reader-format').value === 'formatted';
     state.readerContext = document.querySelector('#reader-context').checked;
     if (!state.selectedMatchId && state.check) {
-      document.querySelector('#marked-document').innerHTML = renderDocumentText(state.check.content,[],state.check.layout,{formatted:state.readerFormatted});return;
+      document.querySelector('#marked-document').innerHTML = renderDocumentText(state.check.content,remainingMatches(state.check.matches),state.check.layout,{formatted:state.readerFormatted,exclusions:state.check.review?.exclusions});return;
     }
     selectMatch(state.selectedMatchId);return;
   }
@@ -308,6 +343,8 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('input', e => {
+  if(documentHistory.input(e.target))return;
+  if(managedDocuments.input(e.target))return;
   if (checker.input(e.target)) return;
   if(e.target.id==='match-range' || e.target.id==='method-range') {
     state.minWords=Number(e.target.value);localStorage.setItem('dv-min-words', String(state.minWords));
@@ -324,6 +361,7 @@ document.addEventListener('input', e => {
 });
 
 document.addEventListener('submit', async event => {
+  if(event.target.id === 'managed-document-form'){event.preventDefault();await managedDocuments.submit(event.target);return;}
   if (event.target.id !== 'check-form') return;
   event.preventDefault();
   await checker.submit();
@@ -344,8 +382,6 @@ document.addEventListener('drop',e=>{
     checker.setFile(files[0] || null);
   } else if(zone.id==='library-drop') {catalog.setFiles(files);}
 });
-
-document.addEventListener('mousedown',e=>{if(e.target.closest('[data-action="review-exclude-selection"]'))e.preventDefault();});
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if((e.key==='Enter'||e.key===' ') && e.target.matches('[data-action="select-match"]')) {e.preventDefault(); selectMatch(e.target.dataset.match, true);}});
 window.addEventListener('hashchange',route);
