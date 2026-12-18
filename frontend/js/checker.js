@@ -173,6 +173,7 @@ export function createChecker({state, render, navigate}) {
     internet = values[3].internet || {configured:false};
     render(version, `${header('BỘ CÔNG CỤ / 01', 'Kiểm tra trùng lặp.', 'Chọn tài liệu cần kiểm tra, xác định phạm vi nguồn và theo dõi quá trình đối chiếu.')}
       <form id="check-form" class="check-workspace">
+        <div id="job-progress" class="job-progress-slot"></div>
         <section class="panel form-panel"><div class="panel-head"><div><h2>1. Tài liệu và tham số</h2><p>Tải tệp cần đối chiếu với kho nội bộ</p></div></div>
         <fieldset class="check-form"><label class="input-label">Tài liệu cần kiểm tra</label>
           <div class="dropzone ${state.checkFile ? 'selected' : ''}" id="check-drop"><input id="check-file-input" type="file" accept=".txt,.docx,.pdf,.png,.jpg,.jpeg" aria-label="Chọn tài liệu cần kiểm tra"><div id="check-drop-copy">${fileCopy()}</div></div>
@@ -194,7 +195,6 @@ export function createChecker({state, render, navigate}) {
             <div id="source-picker-results">${sourceList()}</div>
             <div class="source-selection-footer"><div id="source-selection-summary"></div><button type="button" class="text-link" data-action="clear-sources">Bỏ chọn tất cả</button></div>
           </fieldset></section>
-        <div id="job-progress" class="job-progress-slot"></div>
       </form>`);
     updateProgress();updateControls();
   }

@@ -24,11 +24,21 @@ export function showToast(message, type = 'success') {
   region.append(el);
   setTimeout(() => {el.classList.add('fade');setTimeout(() => el.remove(), 250);}, 4200);
 }
+let lastFocus = null;
 export function modal(html) {
+  lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  document.querySelector('#shell')?.setAttribute('inert', '');
   const root = document.querySelector('#modal-root');
-  root.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="Hộp thoại">${html}</div></div>`;
-  const first = root.querySelector('input,button');
+  root.innerHTML = `<div class="modal-backdrop" data-action="close-modal"><div class="dialog" role="dialog" aria-modal="true" aria-label="Hộp thoại" tabindex="-1">${html}</div></div>`;
+  const first = root.querySelector('.dialog-body input:not([type="hidden"]), .dialog-body select, .dialog-body textarea, .dialog-actions .btn-primary, .dialog button');
   if (first) first.focus();
 }
-export function closeModal() {document.querySelector('#modal-root').innerHTML = '';}
+export function closeModal() {
+  document.querySelector('#modal-root').innerHTML = '';
+  document.querySelector('#shell')?.removeAttribute('inert');
+  if (lastFocus?.isConnected) {
+    lastFocus.focus();
+    lastFocus = null;
+  }
+}
 export function modalHeading(kicker, title, button = true) {return `<div class="dialog-heading"><div><div class="overline">${kicker}</div><h2>${title}</h2></div>${button ? `<button class="icon-button" data-action="close-modal" aria-label="Đóng">${icon('x')}</button>` : ''}</div>`;}

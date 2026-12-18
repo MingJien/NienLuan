@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODELS = {
     'vie.traineddata': ('tessdata_best', 'e12c65a915945e4c28e237a9b52bc4a8f39a0cec', 'b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45'),
     'eng.traineddata': ('tessdata_fast', '87416418657359cb625c412a48b6e1d6d41c29bd', '7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'),
-    'LICENSE': ('tessdata_best', 'e12c65a915945e4c28e237a9b52bc4a8f39a0cec', 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'),
+    'LICENSE': ('tessdata_best', 'e12c65a915945e4c28e237a9b52bc4a8f39a0cec', 'a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9'),
 }
 
 
