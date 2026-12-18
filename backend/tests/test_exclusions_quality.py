@@ -40,6 +40,33 @@ def change(client,check_id,version,**payload):
     return client.post('/api/checks/'+check_id+'/review',json={'version':version,**payload})
 
 
+def test_restore_selected_words_splits_all_overlapping_exclusions_and_preserves_other_words(app):
+    with app.test_client() as client:
+        text='a b c d e f g h i j'
+        check,_=prepare(client,text,[text])
+        assert change(client,check['id'],0,action='rules',rules={'templates':['c d e f']}).status_code==200
+        assert change(client,check['id'],1,action='add_exclusion',exclusion={'start_char':0,'end_char':len(text)}).status_code==200
+        restored=change(client,check['id'],2,action='restore_range',range={'start_char':8,'end_char':9})
+        assert restored.status_code==200
+        assert restored.json['summary']['excluded_words']==9
+        assert restored.json['summary']['adjusted']=={'words':1,'covered_words':1,'similarity':100}
+        active=[item for item in restored.json['exclusions'] if item['active']]
+        assert {item['origin'] for item in active}=={'rule','manual'}
+        assert all(not(item['start_char']<9 and item['end_char']>8) for item in active)
+        assert change(client,check['id'],2,action='restore_range',range={'start_char':6,'end_char':11}).status_code==409
+        assert change(client,check['id'],3,action='restore_range',range={'start_char':8,'end_char':9}).status_code==422
+        partial=change(client,check['id'],3,action='restore_range',range={'start_char':6,'end_char':11})
+        assert partial.status_code==200 and partial.json['summary']['excluded_words']==7
+        rechecked=change(client,check['id'],4,action='recheck')
+        assert rechecked.status_code==200 and rechecked.json['summary']['adjusted']['words']==3
+        fetched=client.get('/api/checks/'+check['id']).json
+        assert fetched['review']['summary']==rechecked.json['summary']
+        assert fetched['similarity']==100
+        for region in ({'start_char':-1,'end_char':4},{'start_char':0,'end_char':100},
+                       {'start_char':True,'end_char':4},{'start_char':1,'end_char':2}):
+            assert change(client,check['id'],5,action='restore_range',range=region).status_code==422
+
+
 def test_overlapping_sources_and_exclusions_are_counted_once(app):
     with app.test_client() as client:
         check,_=prepare(client,'a b c d e f g h i j',['a b c d e f','e f g h'])
@@ -61,7 +88,10 @@ def test_overlapping_sources_and_exclusions_are_counted_once(app):
 def test_excluding_nonmatching_words_can_increase_ratio_and_restore(app):
     with app.test_client() as client:
         check,_=prepare(client,'a b c d e f g h i j',['a b c d'])
-        result=change(client,check['id'],0,action='add_exclusion',exclusion={'start_char':8,'end_char':19,'reason':'Nội dung ngoài phạm vi'})
+        result=change(client,check['id'],0,action='add_exclusion',exclusion={'start_char':8,'end_char':19})
+        assert result.status_code==200
+        assert result.json['exclusions'][0]['kind']=='manual'
+        assert result.json['exclusions'][0]['reason']=='Vùng được chọn loại trừ'
         assert result.json['summary']['adjusted']['similarity']==100
         exclusion=result.json['exclusions'][0]
         restored=change(client,check['id'],1,action='set_exclusion',id=exclusion['id'],active=False)

@@ -54,7 +54,11 @@ def locate(layout, start, end):
 def source_reference(document):
     return {'title': document.title or document.filename, 'filename': document.filename,
             'author': document.author, 'year': document.publication_year,
-            'collection_name': document.collection.name, 'file_type': document.file_type,
+            'collection_name': document.published_collection.name if document.published_collection else document.collection.name, 'file_type': document.file_type,
+            'origin_collection_name': document.collection.name,
+            'is_shared_source': bool(document.published_collection),
+            'uploader_name': document.uploader.display_name if document.uploader else '',
+            'uploader_username': document.uploader.username if document.uploader else '',
             'extraction': document.extraction}
 
 
@@ -70,6 +74,9 @@ def match_reference(source, match, target_layout=None):
         details.append(str(source['year']))
     return {'title': title, 'author': source.get('author', ''), 'year': source.get('year'),
             'collection_name': source.get('collection_name', ''), 'file_type': source.get('file_type', ''),
+            'origin_collection_name': source.get('origin_collection_name', ''),
+            'is_shared_source': source.get('is_shared_source', False),
+            'uploader_name': source.get('uploader_name', ''), 'uploader_username': source.get('uploader_username', ''),
             'url': source.get('url'), 'retrieved_at': source.get('retrieved_at'),
             'citation': ', '.join(details) + ', ' + source_position['label'],
             'source': source_position, 'target': target_position}

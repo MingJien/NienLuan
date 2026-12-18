@@ -5,7 +5,8 @@ from pathlib import Path
 from sqlalchemy import select
 from core.api import build_app
 from core.extractor import extract_upload
-from core.models import Collection, Document, User
+from core.models import Collection, Document, DocumentFile, User
+from core.document_history import capture_version, record_event
 
 parser=argparse.ArgumentParser(description='Nạp dữ liệu mẫu vào kho riêng của tài khoản đã tạo.')
 parser.add_argument('--username',required=True,help='Tên đăng nhập sở hữu kho tài liệu mẫu')
@@ -31,7 +32,11 @@ try:
                 item=extract_upload(Upload())
             if db.scalar(select(Document.id).where(Document.collection_id==group.id,Document.sha256==item['sha256'])):
                 continue
-            db.add(Document(**item,collection_id=group.id,title=item['filename']));count+=1
+            payload=path.read_bytes()
+            document=Document(**item,collection_id=group.id,title=item['filename'],uploader_id=user.id,
+                              uploader_role=user.role,original_size=len(payload))
+            db.add(document);db.flush();db.add(DocumentFile(document_id=document.id,payload=payload))
+            capture_version(db,document,payload=payload,reason='sample_seed');record_event(db,document,'uploaded');count+=1
         db.commit()
         print(f'Đã thêm {count} tài liệu mẫu vào kho riêng của {user.username}.')
 finally:

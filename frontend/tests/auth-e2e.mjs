@@ -13,9 +13,9 @@ const output=process.env.E2E_OUTPUT_DIR || temporary;await mkdir(output,{recursi
 const finder=createServer();await new Promise(r=>finder.listen(0,'127.0.0.1',r));const port=finder.address().port;await new Promise(r=>finder.close(r));
 const base=`http://127.0.0.1:${port}`;
 const python=process.env.DAUVET_PYTHON || join(root,'.venv','Scripts','python.exe');
-const server=spawn(python,['backend/run.py'],{cwd:root,windowsHide:true,env:{...process.env,PORT:String(port),DATABASE_URL:'sqlite:///'+join(temporary,'auth.sqlite').replaceAll('\\','/')},stdio:['ignore','pipe','pipe']});
-let log='',browser;server.stdout.on('data',x=>log+=x);server.stderr.on('data',x=>log+=x);
 const pass='Browser-test-password-2026',newPass='Changed-browser-password-2026';
+const server=spawn(python,['backend/run.py'],{cwd:root,windowsHide:true,env:{...process.env,PORT:String(port),DATABASE_URL:'sqlite:///'+join(temporary,'auth.sqlite').replaceAll('\\','/'),DEMO_QUICK_LOGIN:'true',DEMO_ADMIN_PASSWORD:pass,DEMO_USER_PASSWORD:pass},stdio:['ignore','pipe','pipe']});
+let log='',browser;server.stdout.on('data',x=>log+=x);server.stderr.on('data',x=>log+=x);
 const errors=[];
 const json=(body)=>({headers:{'Content-Type':'application/json'},data:body});
 async function login(page,name,password=pass){
@@ -36,7 +36,27 @@ try {
   await admin.locator('[name="display_name"]').fill('Quản trị Dấu Vết');await admin.locator('[name="username"]').fill('qa_admin');
   await admin.locator('[name="password"]').fill(pass);await admin.locator('[name="confirm_password"]').fill(pass);
   await admin.locator('#auth-login-form [type="submit"]').click();await admin.locator('.metric-card').first().waitFor();
-  await admin.goto(base+'/#/admin/users');await admin.locator('#account-create-form').waitFor();
+  const setupStatus=await (await adminContext.request.get(base+'/api/auth/status')).json();
+  for(const role of ['admin','user']){
+    const created=await adminContext.request.post(base+'/api/admin/users',{headers:{'X-CSRF-Token':setupStatus.csrf_token},data:{username:role+'_demo',display_name:role+' demo',role,password:pass}});
+    assert.equal(created.status(),201);
+  }
+  for(const role of ['admin','user']){
+    const quickContext=await browser.newContext({viewport:{width:role==='admin'?1440:390,height:900}});
+    const quickPage=await quickContext.newPage();quickPage.on('pageerror',error=>errors.push(String(error)));
+    await quickPage.goto(base);const menu=quickPage.locator('.auth-quick-login');await menu.waitFor();
+    assert.equal(await menu.getAttribute('open'),null);await menu.locator('summary').click();
+    assert.ok(await quickPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await quickPage.locator(`[data-action="account-demo-login"][data-role="${role}"]`).click();
+    await quickPage.locator('.metric-card').first().waitFor();
+    const quickStatus=await (await quickContext.request.get(base+'/api/auth/status')).json();
+    assert.equal(quickStatus.user.username,role+'_demo');assert.equal(quickStatus.user.role,role);
+    assert.equal(await quickPage.locator('#admin-nav').isVisible(),role==='admin');
+    if(role==='user')await quickPage.locator('[data-action="menu"]').click();
+    await quickPage.locator('[data-action="account-logout"]').click();await quickPage.locator('#auth-login-form').waitFor();
+    await quickContext.close();
+  }
+  await admin.goto(base+'/#/admin/users');await admin.locator('#account-create-group > summary').click();await admin.locator('#account-create-form').waitFor();
   for(const name of ['qa_alice','qa_bob']){
     await admin.locator('#account-create-form [name="username"]').fill(name);
     await admin.locator('#account-create-form [name="display_name"]').fill(name==='qa_alice'?'Nguyễn An':'Trần Bình');
@@ -52,6 +72,8 @@ try {
   const shared=(await (await adminContext.request.get(base+'/api/collections')).json()).items[0];assert.equal(shared.is_shared,true);
   const sharedUpload=await adminContext.request.post(base+'/api/documents',{headers:adminHeaders,multipart:{collection_id:shared.id,files:{name:'shared.txt',mimeType:'text/plain',buffer:Buffer.from('alpha beta gamma delta epsilon zeta')}}});assert.equal(sharedUpload.status(),201);
   const sharedDoc=(await sharedUpload.json()).added[0];
+  assert.equal(sharedDoc.publication_status,'approved');
+  assert.equal(sharedDoc.published_collection_id,shared.id);
   const aliceContext=await browser.newContext({viewport:{width:1440,height:1000}});const alice=await aliceContext.newPage();alice.on('pageerror',e=>errors.push(String(e)));
   await alice.goto(base);await alice.locator('#auth-login-form').waitFor();
   await alice.locator('[name="username"]').fill('qa_alice');await alice.locator('[name="password"]').fill('incorrect-password');await alice.locator('[type="submit"]').click();
@@ -93,8 +115,28 @@ try {
   await admin.goto(base+'/#/admin/users');await admin.getByText('qa_alice',{exact:true}).waitFor();
   await admin.locator('tr',{hasText:'qa_alice'}).getByRole('button',{name:'Cập nhật'}).click();await admin.locator('[name="is_active"]').uncheck();await admin.locator('#account-admin-form [type="submit"]').click();await admin.waitForFunction(()=>!document.querySelector('.dialog'));
   await alice.goto(base+'/#/');await alice.locator('#auth-login-form').waitFor();
+  bob.on('pageerror',error=>errors.push(String(error)));
+  for(const [actor,role] of [[admin,'admin'],[bob,'user']]){
+    for(const width of [1440,390]){
+      await actor.setViewportSize({width,height:900});
+      for(const [path,selector] of [['/method','.method-group'],['/evaluation','#quality-dataset-group'],['/notifications','.notice-tabs'],['/history','#history-search'],['/account','#account-password-form'],['/check','#check-advanced'],['/library','#library-collections']]){
+        await actor.goto(base+'/#'+path);await actor.locator(selector).first().waitFor();
+        assert.ok(await actor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),role+' overflow '+path+' '+width);
+        if(path==='/method'){
+          assert.equal(await actor.locator('.method-group').count(),4);
+          if(width===390)await actor.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().right<=0);
+          await actor.screenshot({path:join(output,`07-${role}-methods-${width}.png`),fullPage:true});
+        }
+      }
+    }
+    assert.equal(await actor.locator('#admin-nav-group').isHidden(),role==='user');
+  }
+  await bob.goto(base+'/#/%');
+  await bob.getByText('Trang không tồn tại',{exact:true}).waitFor();
+  await bob.locator('#app').getByRole('link',{name:'Về tổng quan'}).click();
+  await bob.locator('.metric-card').first().waitFor();
   assert.deepEqual(errors,[]);
-  console.log('PASS setup/login, admin account UI, shared read-only library, private collections, ownership, password change/session revocation, logout, account lock and responsive screens');
+  console.log('PASS setup/login, quick Admin/User login, admin account UI, shared read-only library, private collections, ownership, password change/session revocation, logout, account lock, malformed-route recovery and responsive screens');
 } finally {
   if(browser)await browser.close();server.kill();await new Promise(r=>server.exitCode===null?server.once('exit',r):r());
   assert.ok(resolve(temporary).startsWith(resolve(tmpdir())+sep)&&basename(temporary).startsWith('dauvet-auth-browser-'));

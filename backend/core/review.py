@@ -124,7 +124,12 @@ def metrics(check,matches,exclusions,entries):
     needs_review=sum(end-start for start,end in remaining)-intersection_size(remaining,removed)
     counts={status:0 for status in STATUSES}
     for match in matches:counts[entries.get(match.id,{}).get('status','unreviewed')]+=1
+    effective_words={}
+    for match in matches:
+        left,right=span(match.start_char,match.end_char)
+        effective_words[match.id]=right-left-intersection_size([(left,right)],removed)
     return {'compatible':compatible,
+            'effective_match_words':effective_words,
             'original':{'words':check.word_count,'covered_words':check.covered_words,'similarity':check.similarity if check.word_count else None},
             'adjusted':{'words':eligible,'covered_words':matched_count-covered_excluded,
                         'similarity':round(100*(matched_count-covered_excluded)/eligible,2) if eligible and compatible else None},
@@ -132,7 +137,31 @@ def metrics(check,matches,exclusions,entries):
                          'similarity':round(100*needs_review/eligible,2) if eligible and compatible else None},
             'excluded_words':excluded,'excluded_covered_words':covered_excluded,'active_exclusions':sum(item['active'] for item in exclusions),
             'status_counts':counts,'reviewed_matches':len(matches)-counts['unreviewed'],'total_matches':len(matches),
-            'note':None if compatible else 'Lượt cũ khác phiên bản tách từ hoặc tọa độ; hãy kiểm tra lại để tính tỷ lệ điều chỉnh. Tỷ lệ gốc vẫn được giữ.'}
+            'note':None if compatible else 'Lượt cũ khác phiên bản tách từ hoặc tọa độ; hãy chọn Kiểm tra mới và tải lại tệp để tính tỷ lệ điều chỉnh. Tỷ lệ gốc vẫn được giữ.'}
+
+
+def source_exclusion_ranges(db,check,match,content,content_offset=0):
+    """Align excluded target words to source words, retaining original Unicode offsets."""
+    state=db.get(CheckReview,check.id)
+    exclusions=[item for item in state.exclusions if item['active']
+                and item['end_char']>match.start_char and item['start_char']<match.end_char] if state else []
+    if not exclusions:return []
+    source_start=match.source_start_char-content_offset
+    source_end=match.source_end_char-content_offset
+    if not 0<=source_start<source_end<=len(content):return []
+    target=tokenize(check.content[match.start_char:match.end_char])
+    source=tokenize(content[source_start:source_end])
+    # Old results may fall back to an edited library source. Never guess its alignment.
+    if not target or [token.value for token in target]!=[token.value for token in source]:return []
+    starts=[match.start_char+token.start for token in target]
+    ends=[match.start_char+token.end for token in target]
+    ranges=merge_ranges([(bisect_right(ends,item['start_char']),bisect_left(starts,item['end_char']))
+                         for item in exclusions])
+    return [{'id':f'source-exclusion-{index}','active':True,
+             'start_char':match.source_start_char+source[left].start,
+             'end_char':match.source_start_char+source[right-1].end,
+             'reason':'Vùng đã loại trừ trong tài liệu kiểm tra'}
+            for index,(left,right) in enumerate(ranges) if 0<=left<right<=len(source)]
 
 
 def read_review(db,check,matches=None,*,include_entries=True):
@@ -143,10 +172,17 @@ def read_review(db,check,matches=None,*,include_entries=True):
     exclusions=state.exclusions if state else []
     analysis=db.get(CheckAnalysis,check.id)
     layout=analysis.data.get('target_layout',{}) if analysis else {}
+    summary=metrics(check,matches,exclusions,entries)
+    effective_words=summary.pop('effective_match_words')
+    latest=db.scalar(select(ReviewRevision).where(ReviewRevision.check_id==check.id,ReviewRevision.action=='recheck')
+                     .order_by(ReviewRevision.version.desc()).limit(1))
     data={'version':state.version if state else 0,'rules':state.rules if state else dict(EMPTY_RULES),
+          'effective_match_words':effective_words,
+          'recheck':({'round':latest.payload['round'],'version':latest.version,'checked_at':timestamp(latest.created_at),
+                      'current':bool(state and latest.version==state.version),'summary':latest.payload['after']} if latest else None),
           'exclusions':[{**item,'location':locate(layout,item['start_char'],item['end_char']),
                          'excerpt':check.content[item['start_char']:item['end_char']][:200]} for item in exclusions],
-          'summary':metrics(check,matches,exclusions,entries),'status_labels':STATUSES,
+          'summary':summary,'status_labels':STATUSES,
           'notices':state.rules.get('notices',[]) if state else [],
           'updated_at':timestamp(state.updated_at) if state else None}
     if include_entries:data['entries']=entries
@@ -168,7 +204,7 @@ def mutate_review(db,check,payload):
     current=state.version if state else 0
     if payload['version']!=current:raise ReviewConflict('Dữ liệu đã thay đổi ở tab khác. Tải lại trạng thái trước khi lưu.')
     action=payload.get('action')
-    if not isinstance(action,str) or action not in {'rules','add_exclusion','set_exclusion','match'}:raise ComparisonError('Thao tác rà soát không hợp lệ.')
+    if not isinstance(action,str) or action not in {'rules','add_exclusion','restore_range','set_exclusion','match','recheck'}:raise ComparisonError('Thao tác rà soát không hợp lệ.')
     before=read_review(db,check)
     if action!='match' and not before['summary']['compatible']:
         raise ComparisonError(before['summary']['note'])
@@ -189,9 +225,10 @@ def mutate_review(db,check,payload):
         start,end=value.get('start_char'),value.get('end_char')
         if type(start) is not int or type(end) is not int or not 0<=start<end<=len(check.content):
             raise ComparisonError('Vị trí loại trừ nằm ngoài tài liệu kiểm tra.')
-        reason=value.get('reason');kind=value.get('kind','manual')
-        if not isinstance(reason,str) or not reason.strip() or len(reason)>1000 or '\x00' in reason or not isinstance(kind,str) or kind not in KINDS:
-            raise ComparisonError('Cần lý do loại trừ từ 1–1.000 ký tự và loại hợp lệ.')
+        reason=value.get('reason','');kind=value.get('kind','manual')
+        if not isinstance(reason,str) or len(reason)>1000 or '\x00' in reason or not isinstance(kind,str) or kind not in KINDS:
+            raise ComparisonError('Thông tin vùng loại trừ không hợp lệ; lý do tối đa 1.000 ký tự.')
+        reason=reason.strip() or 'Vùng được chọn loại trừ'
         tokens=tokenize(check.content);starts=[token.start for token in tokens];ends=[token.end for token in tokens]
         left,right=bisect_right(ends,start),bisect_left(starts,end)
         if left>=right:raise ComparisonError('Vùng đã chọn không có từ để loại trừ.')
@@ -199,6 +236,30 @@ def mutate_review(db,check,payload):
         item={'id':str(uuid4()),'start_char':tokens[left].start,'end_char':tokens[right-1].end,
               'kind':kind,'reason':reason.strip(),'origin':'manual','active':True}
         state.exclusions=[*state.exclusions,item];audit={'exclusion':item}
+    elif action=='restore_range':
+        value=payload.get('range')
+        if not isinstance(value,dict):raise ComparisonError('Vùng thêm lại không hợp lệ.')
+        start,end=value.get('start_char'),value.get('end_char')
+        if type(start) is not int or type(end) is not int or not 0<=start<end<=len(check.content):
+            raise ComparisonError('Vị trí thêm lại nằm ngoài tài liệu kiểm tra.')
+        tokens=tokenize(check.content);starts=[token.start for token in tokens];ends=[token.end for token in tokens]
+        left,right=bisect_right(ends,start),bisect_left(starts,end)
+        if left>=right:raise ComparisonError('Vùng đã chọn không có từ để thêm lại.')
+        start,end=tokens[left].start,tokens[right-1].end
+        values=[];previous=[];fragments=[]
+        for item in state.exclusions:
+            if not item['active'] or item['end_char']<=start or item['start_char']>=end:
+                values.append(dict(item));continue
+            previous.append(dict(item));values.append({**item,'active':False})
+            for lower,upper in ((item['start_char'],min(start,item['end_char'])),
+                                (max(end,item['start_char']),item['end_char'])):
+                if lower<upper and bisect_right(ends,lower)<bisect_left(starts,upper):
+                    fragment={**item,'id':str(uuid4()),'start_char':lower,'end_char':upper}
+                    values.append(fragment);fragments.append(fragment)
+        if not previous:raise ComparisonError('Vùng đã chọn đã nằm trong vùng quét.')
+        if len(values)>1000:raise ComparisonError('Tối đa 1.000 vùng loại trừ mỗi kết quả. Hãy khôi phục cả vùng qua danh sách loại trừ.')
+        state.exclusions=values
+        audit={'range':{'start_char':start,'end_char':end},'previous_exclusions':previous,'new_exclusions':fragments}
     elif action=='set_exclusion':
         if not isinstance(payload.get('active'),bool):raise ComparisonError('Trạng thái loại trừ phải là true/false.')
         values=[dict(item) for item in state.exclusions]
@@ -206,6 +267,10 @@ def mutate_review(db,check,payload):
         if item is None:raise ComparisonError('Không tìm thấy vùng loại trừ của kết quả này.')
         audit={'id':item['id'],'old_active':item['active'],'active':payload['active']}
         item['active']=payload['active'];state.exclusions=values
+    elif action=='recheck':
+        audit={'round':(before['recheck']['round'] if before['recheck'] else 0)+1,
+               'active_exclusion_ids':[item['id'] for item in state.exclusions if item['active']],
+               'scope':'original_saved_comparison'}
     else:
         match=next((match for match in check.matches if match.id==payload.get('match_id')),None)
         status=payload.get('status');comment=payload.get('comment','')
@@ -219,6 +284,9 @@ def mutate_review(db,check,payload):
         row.status=status;row.comment=comment.strip();row.updated_at=utcnow()
     state.version=current+1;state.updated_at=utcnow();db.flush()
     after=read_review(db,check)
+    if action=='recheck':
+        after['recheck']={'round':audit['round'],'version':state.version,'checked_at':timestamp(state.updated_at),
+                          'current':True,'summary':after['summary']}
     db.add(ReviewRevision(check_id=check.id,version=state.version,action=action,
                           payload={**audit,'actor_id':actor_id() or check.owner_id,'before':before['summary'],'after':after['summary']}))
     return after

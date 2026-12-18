@@ -36,6 +36,20 @@ test('source rendering maps excerpt offsets and keeps navigation accessible',()=
   assert.ok(!html.includes('Nguồn đã xóa'));
 });
 
+test('source excludes only mapped words from red highlighting, including excerpt offsets',()=>{
+  const source={content:'a b c d tail',content_offset:20,deleted:false};
+  const options={formatted:true,exclusions:[{id:'x',active:true,start_char:20,end_char:23,reason:'Excluded'}]};
+  const html=renderSourceText(match,source,options);
+  assert.match(html,/<span class="excluded-text"[^>]*>a b<\/span>/);
+  assert.ok(!/<em[^>]*>a b/.test(html));
+  assert.match(html,/<em class="source-highlight focused"[^>]*> c d<\/em>/);
+  const original=renderSourceText(match,source,{formatted:true,exclusions:[]});
+  assert.match(original,/<em class="source-highlight focused"[^>]*>a b c d<\/em>/);
+  const whole=renderSourceText(match,source,{formatted:false,exclusions:[{id:'all',active:true,start_char:20,end_char:27,reason:'All'}]});
+  assert.ok(!whole.includes('<em class="source-highlight'));
+  assert.match(whole,/a b c d/);
+});
+
 test('citations and reader text cannot inject markup or event handlers',()=>{
   const html=renderDocumentText('😀 a b c d tail',[{...match,reference:{...match.reference,title:'</button><img src=x onerror=bad>'}}]);
   assert.ok(!html.includes('<img'));assert.match(html,/&lt;\/button&gt;/);

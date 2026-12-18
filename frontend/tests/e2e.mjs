@@ -36,6 +36,10 @@ let log = '';
 server.stdout.on('data', chunk => {log += chunk;});
 server.stderr.on('data', chunk => {log += chunk;});
 let browser;
+async function openAdvanced(page){
+  const group=page.locator('#check-advanced');await group.waitFor();
+  if(!await group.evaluate(node=>node.open))await group.locator(':scope > summary').click();
+}
 try {
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -330,12 +334,13 @@ try {
   await page.screenshot({path:join(output,'citation-reader-mobile.png'),fullPage:true});
   await page.setViewportSize({width:1440,height:1000});
   await page.goto(base+'/#/check');
-  await page.locator('.check-warning-options summary').click();
+  await openAdvanced(page);await page.locator('.check-warning-options summary').click();
   await page.locator('#warning-review').fill('10');await page.locator('#warning-high').fill('25');
   await page.locator('#internet-enabled').check();
   await page.locator('#check-file-input').setInputFiles({name:'web-check.txt',mimeType:'text/plain',buffer:Buffer.from('the uploaded text is compared with the public source discovered by our test provider')});
   await page.locator('#start-check').click();
   await page.locator('.internet-result').waitFor();
+  await page.locator('#match-reference .reference-details > summary').click();
   await page.locator('#match-reference .reference-url').waitFor();
   assert.match(await page.locator('#match-reference').textContent(),/Web QA Source/);
   assert.equal(await page.locator('.warning-summary > strong').textContent(),'Cao');
@@ -352,7 +357,7 @@ try {
     assert.equal(response.status,201);reviewDocs.push((await response.json()).added[0]);
   }
   await page.goto(base+'/#/check');
-  await page.locator('#internet-enabled').uncheck();
+  await openAdvanced(page);await page.locator('#internet-enabled').uncheck();
   await page.locator('[name="source-mode"][value="selected"]').check();
   await page.locator('[data-action="clear-sources"]').click();
   await page.locator('#source-collection').selectOption('');
@@ -374,16 +379,16 @@ try {
   await page.locator('[data-action="review-save-match"]').click();
   await page.waitForFunction(()=>document.querySelector('#remaining-score')?.textContent==='40,0%');
   await page.locator('[data-action="all-matches"]').click();
-  await page.locator('#review-filter').selectOption('valid_citation');
-  assert.equal(await page.locator('#match-picker option').count(),1);
-  await page.locator('#review-filter').selectOption('unreviewed');
-  assert.equal(await page.locator('#match-picker option').count(),1);
+  assert.equal(await page.locator('#review-filter').count(),0);
+  assert.equal(await page.locator('#match-picker option').count(),2);
+  await page.locator('.result-source',{hasText:'review-source-b.txt'}).click();
   await page.locator('#match-review-status').selectOption('needs_changes');
   await page.locator('#match-review-comment').fill('Cần bổ sung nguồn cho đoạn chồng lấn');
   await page.locator('[data-action="review-save-match"]').click();
-  await page.waitForFunction(()=>document.querySelector('#match-picker')?.disabled===true);
-  await page.locator('#review-filter').selectOption('all');
+  await page.locator('[data-action="all-matches"]').click();
+  await page.waitForFunction(()=>document.querySelector('#match-picker')?.options.length===2);
   // Select by canonical code-point offsets; inline citation text is excluded.
+  await page.locator('#marked-document .reader-paragraph-content').first().scrollIntoViewIfNeeded();
   await page.locator('#marked-document').evaluate((root,{start,end})=>{
     const paragraph=root.querySelector('.reader-paragraph-content');
     const walker=document.createTreeWalker(paragraph,NodeFilter.SHOW_TEXT,{acceptNode:node=>node.parentElement.closest('.inline-citation') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
@@ -398,12 +403,11 @@ try {
     const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
   },{start:13,end:37});
   await page.locator('[data-action="review-exclude-selection"]').click();
-  assert.equal(await page.locator('.exclusion-preview').textContent(),'gamma delta epsilon zeta');
-  await page.locator('#exclusion-kind').selectOption('citation');
-  await page.locator('#exclusion-reason').fill('Trích dẫn đã xác nhận trong nội dung bài');
-  await page.locator('[data-action="review-confirm-exclusion"]').click();
+  assert.equal(await page.locator('#exclusion-reason').count(),0);
   await page.waitForFunction(()=>document.querySelector('#adjusted-score')?.textContent==='66,67%');
   assert.ok(await page.locator('#marked-document .excluded-text').count()>0);
+  await page.locator('#review-settings > summary').click();
+  await page.locator('#review-exclusions > summary').click();
   await page.locator('.exclusion-row input').first().uncheck();
   await page.waitForFunction(()=>document.querySelector('#adjusted-score')?.textContent==='80,0%');
   await page.locator('.exclusion-row input').first().check();
@@ -426,7 +430,7 @@ try {
   }
   await page.screenshot({path:join(output,'review-exclusions-desktop.png'),fullPage:true});
   // Pre-check template options create a separate review state, without old comments.
-  await page.goto(base+'/#/check');await page.locator('.check-exclusion-options > summary').click();
+  await page.goto(base+'/#/check');await openAdvanced(page);await page.locator('.check-exclusion-options > summary').click();
   await page.locator('#check-template-lines').fill('alpha beta gamma delta');
   await page.locator('#check-file-input').setInputFiles({name:'precheck-rules.txt',mimeType:'text/plain',buffer:Buffer.from(reviewText)});
   await page.locator('#start-check').click();
@@ -474,7 +478,7 @@ try {
   await page.locator('#check-file-input').setInputFiles({
     name: 'tai-lieu-ngan.txt', mimeType: 'text/plain', buffer: Buffer.from('văn bản'),
   });
-  await page.locator('#internet-enabled').uncheck();
+  await openAdvanced(page);await page.locator('#internet-enabled').uncheck();
   await page.locator('input[name="source-mode"][value="selected"]').check();
   await page.locator('[data-action="clear-sources"]').click();
   assert.ok(await page.locator('#start-check').isDisabled());

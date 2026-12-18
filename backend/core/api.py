@@ -12,24 +12,29 @@ from time import perf_counter
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_file
-from sqlalchemy import String, func, or_, select
+from sqlalchemy import String, and_, func, or_, select
 from sqlalchemy.orm import defer
 
 from .auth import actor_id, authorize_collection, can_write_collection, check_scope, collection_scope, document_scope, enabled, name_key, register_auth
+from .document_management import publication_fields, register_document_management, store_uploads, update_metadata
+from .document_history import document_state, record_event, register_history
+from .document_exports import register_exports
+from .document_preview import register_preview
+from .auth import admin_document_context, collection_documents, owns_document, published_scope
 from .checks import empty_comparison, save_result, select_sources, snapshot_sources
 from .catalog import collection_dict, collection_values, metadata_values, required_collection, upload_metadata
 from .database import setup_database
 from .jobs import CheckJobs
-from .extractor import DocumentError, EXTRACTION_VERSION, extract_upload, read_upload, safe_filename
+from .extractor import DocumentError, EXTRACTION_VERSION, extract_bytes, read_upload, safe_filename
 from .media import compare_visual, preview
 from .ocr import available as ocr_available
 from .matcher import ComparisonError, compare
-from .models import Check, CheckAnalysis, CheckSource, Collection, Document, Match, ReviewRevision
+from .models import Check, CheckAnalysis, CheckFile, CheckSource, Collection, Document, Match, ReviewRevision
 from .reports import ReportError, generate_pdf
 from .locations import source_reference
 from .warnings import threshold_options, warning_for
 from .web_sources import capability as internet_capability, requested as internet_requested
-from .review import ReviewConflict, exclusion_options, mutate_review, read_review
+from .review import ReviewConflict, exclusion_options, mutate_review, read_review, source_exclusion_ranges
 from .quality import QualityManager, inventory as quality_inventory
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -49,12 +54,16 @@ def document_dict(d, include_content=False):
         'size_bytes': d.size_bytes, 'word_count': d.word_count,
         'sha256': d.sha256, 'created_at': dt(d.created_at),
         'collection_id': d.collection_id, 'collection_name': d.collection.name,
-        'is_shared': d.collection.is_shared, 'can_write': can_write_collection(d.collection),
+        'is_shared': d.publication_status == 'approved' and bool(d.published_collection_id),
+        **publication_fields(d),
         'title': d.title, 'author': d.author, 'publication_year': d.publication_year,
         'description': d.description, 'tags': d.tags,
         'extraction': d.extraction if include_content else {key:value for key,value in d.extraction.items() if key != 'layout'},
         'page_count': len(d.extraction.get('layout', {}).get('pages', [])),
     }
+    if enabled() and not owns_document(d) and not admin_document_context() and d.published_collection:
+        obj['collection_id'] = d.published_collection_id
+        obj['collection_name'] = d.published_collection.name
     if include_content:
         obj['content'] = d.content
         obj['images'] = [preview(asset) for asset in d.assets]
@@ -109,6 +118,9 @@ def build_app(test_config=None):
     app.json.ensure_ascii = False
     # Legacy algorithm/API tests opt out; authentication tests explicitly enable auth.
     app.config['AUTH_ENABLED'] = not bool((test_config or {}).get('TESTING'))
+    app.config['DEMO_QUICK_LOGIN'] = os.getenv('DEMO_QUICK_LOGIN', '').lower() == 'true'
+    app.config['DEMO_ADMIN_PASSWORD'] = os.getenv('DEMO_ADMIN_PASSWORD', '')
+    app.config['DEMO_USER_PASSWORD'] = os.getenv('DEMO_USER_PASSWORD', '')
     if test_config:
         app.config.update(test_config)
     if not app.testing and not app.config['AUTH_ENABLED']:
@@ -177,6 +189,7 @@ def build_app(test_config=None):
 
     @app.errorhandler(403)
     @app.errorhandler(415)
+    @app.errorhandler(409)
     def forbidden(error):
         return jsonify({'error': error.description}), error.code
 
@@ -194,13 +207,18 @@ def build_app(test_config=None):
         return jsonify({'status': 'ok', 'app': 'Dấu Vết', 'version': '1.0.0',
                         'database': engine.dialect.name, 'supported_types': ['TXT', 'DOCX', 'PDF', 'PNG', 'JPG'],
                         'ocr': {'available': ocr_available(), 'languages': ['vie', 'eng']},
-                        'internet': internet_capability()})
+                        'internet': internet_capability(),
+                        'document_management': {'approval_required': True, 'admin_self_publication': True, 'original_downloads': True,
+                                                'notifications': True, 'versions': True, 'audit': True,
+                                                'export_formats': ['xlsx']}})
 
     @app.get('/api/collections')
     def list_collections():
         db = Session()
         rows = db.execute(select(Collection, func.count(Document.id), func.coalesce(func.sum(Document.word_count), 0))
-                          .outerjoin(Document).where(collection_scope()).group_by(Collection.id).order_by(Collection.name)).all()
+                          .outerjoin(Document, or_(and_(Collection.is_shared.is_(False), Document.collection_id == Collection.id),
+                                                    and_(Collection.is_shared.is_(True), Document.published_collection_id == Collection.id, published_scope())))
+                          .where(collection_scope()).group_by(Collection.id).order_by(Collection.name)).all()
         return jsonify({'items': [{'id': c.id, 'name': c.name, 'description': c.description,
                                    'document_count': count, 'word_count': words, 'is_shared': c.is_shared,
                                    'can_write': can_write_collection(c)} for c, count, words in rows]})
@@ -250,7 +268,7 @@ def build_app(test_config=None):
     def delete_collection(collection_id):
         db = Session()
         item = required_collection(db, collection_id, write=True)
-        if db.scalar(select(func.count()).select_from(Document).where(Document.collection_id == item.id)):
+        if db.scalar(select(func.count()).select_from(Document).where(or_(Document.collection_id == item.id, Document.published_collection_id == item.id))):
             return jsonify({'error': 'Kho còn tài liệu. Chuyển hoặc xóa tài liệu trước khi xóa kho.'}), 409
         db.delete(item)
         db.commit()
@@ -320,10 +338,19 @@ def build_app(test_config=None):
         db = Session()
         q = request.args.get('q', '').strip()[:120]
         limit = min(max(int_arg('limit', 40), 1), 100)
-        page = max(int_arg('page', 1), 1)
+        page = min(max(int_arg('page', 1), 1), 100000)
         query = select(Document).where(document_scope()).options(defer(Document.content), defer(Document.assets))
         if request.args.get('collection_id'):
-            query = query.where(Document.collection_id == request.args['collection_id'])
+            collection = required_collection(db, request.args['collection_id'])
+            query = query.where(collection_documents(collection))
+        view = request.args.get('view', '')
+        if view == 'mine' and enabled():
+            query = query.where(or_(Document.uploader_id == actor_id(),
+                                   and_(Document.uploader_id.is_(None), Document.collection.has(Collection.owner_id == actor_id()))))
+        elif view == 'shared':
+            query = query.where(published_scope())
+        elif view not in ('', 'mine'):
+            raise DocumentError('Phạm vi tài liệu không hợp lệ.')
         if q:
             query = query.where(or_(Document.filename.ilike(f'%{q}%'), Document.title.ilike(f'%{q}%'),
                                     Document.author.ilike(f'%{q}%'), Document.description.ilike(f'%{q}%'),
@@ -334,45 +361,7 @@ def build_app(test_config=None):
 
     @app.post('/api/documents')
     def upload_documents():
-        uploads = request.files.getlist('files') or request.files.getlist('file')
-        if not uploads or len(uploads) > 12:
-            raise DocumentError('Chọn từ 1 đến 12 tệp trong mỗi lần tải lên.')
-        collection_id = request.form.get('collection_id')
-        required_collection(Session(), collection_id, write=True)
-        Session.remove()
-        metadata = upload_metadata(request.form, [safe_filename(f.filename) for f in uploads])
-        parsed = [extract_upload(f) for f in uploads]
-        db = Session()
-        added = []
-        skipped = []
-        # Atomic batch upload; deduplicate byte-identical files.
-        mutation_lock.acquire()
-        try:
-            required_collection(db, collection_id, write=True)
-            hashes = {item['sha256'] for item in parsed}
-            known = {item.sha256: item for item in db.scalars(select(Document).where(Document.sha256.in_(hashes), Document.collection_id == collection_id))}
-            for index, item in enumerate(parsed):
-                if item['sha256'] in known:
-                    old = known[item['sha256']]
-                    if old.extraction.get('version') != EXTRACTION_VERSION:
-                        for key in ('content', 'word_count', 'assets', 'extraction'):
-                            setattr(old, key, item[key])
-                        added.append(document_dict(old))
-                        continue
-                    skipped.append(item['filename'])
-                    continue
-                d = Document(**item, **metadata[index], collection_id=collection_id)
-                db.add(d)
-                db.flush()
-                added.append(document_dict(d))
-                known[item['sha256']] = d
-            db.commit()
-        except Exception:
-            db.rollback()
-            raise
-        finally:
-            mutation_lock.release()
-        return jsonify({'added': added, 'skipped': skipped}), 201
+        return store_uploads(Session, mutation_lock, document_dict)
 
     @app.patch('/api/documents/<document_id>')
     @serialized_write
@@ -381,20 +370,11 @@ def build_app(test_config=None):
         item = db.get(Document, document_id)
         if item is None:
             return jsonify({'error': 'Không tìm thấy tài liệu.'}), 404
-        values = request.get_json(silent=True)
-        if not isinstance(values, dict):
-            raise DocumentError('Thông tin tài liệu phải là JSON hợp lệ.')
-        if 'collection_id' in values:
-            required_collection(db, values['collection_id'], write=True)
-            duplicate = db.scalar(select(Document.id).where(Document.collection_id == values['collection_id'],
-                                                           Document.sha256 == item.sha256, Document.id != item.id))
-            if duplicate:
-                raise DocumentError('Tệp này đã có trong kho đích. Hãy chọn kho khác.')
-            item.collection_id = values['collection_id']
-        for key, value in metadata_values(values).items():
-            setattr(item, key, value)
-        db.commit()
-        db.expire(item, ['collection'])
+        try:
+            update_metadata(db, item, request.get_json(silent=True))
+            db.commit()
+        except Exception:
+            db.rollback(); raise
         return jsonify(document_dict(item, include_content=True))
 
     @app.get('/api/documents/<document_id>')
@@ -411,6 +391,7 @@ def build_app(test_config=None):
         d = db.get(Document, document_id)
         if not d:
             return jsonify({'error': 'Không tìm thấy tài liệu.'}), 404
+        record_event(db, d, 'deleted', before=document_state(d))
         db.delete(d)
         db.commit()
         return jsonify({'message': 'Đã xóa tài liệu. Lịch sử kiểm tra vẫn được giữ lại.'})
@@ -423,7 +404,8 @@ def build_app(test_config=None):
             raise DocumentError('Hãy tải lên tài liệu cần kiểm tra.')
         if internet_requested(request.form):
             raise ComparisonError('Đối chiếu internet cần dùng hàng đợi /api/check-jobs để theo dõi và hủy.')
-        data = extract_upload(upload)
+        original = read_upload(upload)
+        data = extract_bytes(original['filename'], original['_raw'])
         min_words = int_arg('min_words', 8, values=request.form)
         if not (4 <= min_words <= 24):
             raise ComparisonError('Ngưỡng đoạn trùng phải từ 4 đến 24 từ.')
@@ -447,6 +429,7 @@ def build_app(test_config=None):
         options['exclusion_rules'] = exclusion_options(request.form)
         try:
             c = save_result(db, data, comparison, options)
+            db.add(CheckFile(check_id=c.id, payload=original['_raw']))
             matched = {match['source_key'] for match in comparison['matches']} | {match['source_key'] for match in comparison['visual']['matches']}
             if matched:
                 snapshot_sources(db, matched, check_id=c.id)
@@ -499,27 +482,31 @@ def build_app(test_config=None):
         match = db.get(Match, match_id)
         if match is None or match.check_id != check_id:
             return jsonify({'error': 'Không tìm thấy đoạn đối chiếu.'}), 404
+        def source_response(payload):
+            payload['exclusions']=source_exclusion_ranges(db,db.get(Check,check_id),match,
+                                                         payload['content'],payload['content_offset'])
+            return jsonify(payload)
         source = db.scalar(select(CheckSource).where(CheckSource.check_id == check_id,
                                                      CheckSource.source_key == match.source_key))
         if source is not None:
-            return jsonify({'source_name': source.source_name, 'content': source.content,
+            return source_response({'source_name': source.source_name, 'content': source.content,
                             'content_offset': 0, 'mode': 'internet' if source.reference.get('url') else 'snapshot',
                             'reference': {key:value for key,value in source.reference.items() if key != 'extraction'},
                             'layout': source.reference.get('extraction', {}).get('layout', {}),
                             'deleted': source.document_id is None and not source.reference.get('url')})
-        document = db.get(Document, match.document_id) if match.document_id else None
+        document = db.scalar(select(Document).where(Document.id == match.document_id, document_scope())) if match.document_id else None
         if document is not None:
-            return jsonify({'source_name': match.source_name, 'content': document.content,
+            return source_response({'source_name': match.source_name, 'content': document.content,
                             'content_offset': 0, 'mode': 'library', 'deleted': False,
                             'layout': document.extraction.get('layout', {}), 'reference': source_reference(document)})
-        return jsonify({'source_name': match.source_name, 'content': match.source_excerpt,
+        return source_response({'source_name': match.source_name, 'content': match.source_excerpt,
                         'content_offset': max(0, match.source_start_char - 95), 'mode': 'excerpt', 'deleted': True})
 
     @app.get('/api/checks')
     def list_checks():
         db = Session()
         q = request.args.get('q', '').strip()[:120]
-        page = max(int_arg('page', 1), 1)
+        page = min(max(int_arg('page', 1), 1), 100000)
         limit = min(max(int_arg('limit', 40), 1), 100)
         query = select(Check).where(check_scope()).options(defer(Check.content))
         if q:
@@ -539,12 +526,23 @@ def build_app(test_config=None):
         review=read_review(db,c,matches)
         entries=review.pop('entries')
         return jsonify({**check_dict(c), 'content': c.content,
+                        'original_available': bool(db.scalar(select(CheckFile.check_id).where(CheckFile.check_id == c.id))),
                         'visual': {key:value for key,value in analysis.data.items() if key not in ('target_layout','internet')} if analysis else None,
                         'layout': analysis.data.get('target_layout', {}) if analysis else {},
                         'internet': c.options.get('internet', {}),
                         'review':review,
                         'sources': derive_sources(matches, c.word_count),
                         'matches': [{**match_dict(m),'review':entries.get(m.id,{'status':'unreviewed','comment':''})} for m in matches]})
+
+    @app.get('/api/checks/<check_id>/file')
+    def check_original_file(check_id):
+        db = Session()
+        original = db.get(CheckFile, check_id)
+        if original is None:
+            return jsonify({'error': 'Lượt kiểm tra cũ chưa lưu tệp gốc. Hãy chọn lại tệp để kiểm tra tiếp.'}), 404
+        check = db.get(Check, check_id)
+        return send_file(BytesIO(original.payload), mimetype='application/octet-stream',
+                         as_attachment=True, download_name=safe_filename(check.filename))
 
     @app.get('/api/checks/<check_id>/review')
     def get_check_review(check_id):
@@ -568,7 +566,7 @@ def build_app(test_config=None):
     def review_history(check_id):
         db=Session()
         if db.get(Check,check_id) is None:return jsonify({'error':'Không tìm thấy kết quả.'}),404
-        page=max(1,int_arg('page',1));limit=20
+        page=min(max(1,int_arg('page',1)),100000);limit=20
         total=db.scalar(select(func.count()).select_from(ReviewRevision).where(ReviewRevision.check_id==check_id)) or 0
         rows=db.scalars(select(ReviewRevision).where(ReviewRevision.check_id==check_id)
                         .order_by(ReviewRevision.version.desc()).offset((page-1)*limit).limit(limit)).all()
@@ -602,6 +600,10 @@ def build_app(test_config=None):
     def root():
         return app.send_static_file('index.html')
 
+    register_document_management(app, Session, mutation_lock, document_dict)
+    register_history(app, Session, mutation_lock)
+    register_exports(app, Session, mutation_lock)
+    register_preview(app)
     register_auth(app, Session, mutation_lock)
     return app
 

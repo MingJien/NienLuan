@@ -7,7 +7,7 @@ import re
 import unicodedata
 
 from flask import abort, current_app, g, has_request_context, jsonify, request
-from sqlalchemy import delete, func, or_, select, update, true
+from sqlalchemy import and_, delete, func, or_, select, update, true
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -35,7 +35,48 @@ def collection_scope():
 
 
 def document_scope():
-    return Document.collection_id.in_(select(Collection.id).where(collection_scope())) if enabled() else true()
+    if not enabled():
+        return true()
+    return or_(Document.uploader_id == actor_id(),
+               Document.collection_id.in_(select(Collection.id).where(Collection.owner_id == actor_id(), Collection.is_shared.is_(False))),
+               published_scope())
+
+
+def published_scope():
+    return and_(Document.visibility == 'public', Document.publication_status == 'approved',
+                Document.published_collection_id.is_not(None))
+
+
+def collection_documents(collection):
+    """A shared collection contains approved publications, not pending submissions."""
+    return and_(Document.published_collection_id == collection.id, published_scope()) if collection.is_shared else Document.collection_id == collection.id
+
+
+def admin_document_context():
+    return bool(enabled() and actor() and actor().role == 'admin' and request.path.startswith('/api/admin/'))
+
+
+def owns_document(document):
+    return bool(actor() and (document.uploader_id == actor_id() or
+                            (document.uploader_id is None and document.collection.owner_id == actor_id())))
+
+
+def can_write_document(document):
+    return not enabled() or admin_document_context() or bool(actor() and (
+        (owns_document(document) and not document.collection.is_shared) or
+        (actor().role == 'admin' and document.collection.is_shared)))
+
+
+def authorize_document(document, write=False):
+    if document is None:
+        abort(404)
+    if not enabled() or admin_document_context():
+        return
+    published = document.visibility == 'public' and document.publication_status == 'approved' and document.published_collection_id
+    if not owns_document(document) and not published:
+        abort(404)
+    if write and not can_write_document(document):
+        abort(403, description='Bạn không được chỉnh sửa tài liệu này.')
 
 
 def check_scope():
@@ -93,6 +134,16 @@ def json_body():
 
 
 def register_auth(app, Session, lock):
+    def demo_accounts():
+        # Opt-in local demonstration only; never accept an arbitrary username or role.
+        if not app.config.get('DEMO_QUICK_LOGIN') or request.remote_addr not in {'127.0.0.1', '::1'}:
+            return []
+        db = Session()
+        return [user for role in ('admin', 'user')
+                if app.config.get('DEMO_' + role.upper() + '_PASSWORD')
+                and (user := db.scalar(select(User).where(User.username == role + '_demo',
+                                                         User.role == role, User.is_active.is_(True))))]
+
     def set_session(db, user):
         raw = token_urlsafe(32)
         row = AuthSession(id=sha256(raw.encode()).hexdigest(), user_id=user.id, csrf_token=token_urlsafe(32),
@@ -119,7 +170,7 @@ def register_auth(app, Session, lock):
                 user = db.get(User, row.user_id)
                 if expires > utcnow() and user and user.is_active and user.auth_version == row.auth_version:
                     g.user, g.auth_session = user, row
-        public = {'/api/health', '/api/auth/status', '/api/auth/login', '/api/auth/setup'}
+        public = {'/api/health', '/api/auth/status', '/api/auth/login', '/api/auth/setup', '/api/auth/demo-login'}
         if request.path in public:
             # Login/setup accept JSON only; cross-origin writes are rejected by the existing Origin guard.
             return
@@ -135,9 +186,7 @@ def register_auth(app, Session, lock):
             authorize_collection(db.get(Collection, args['collection_id']), write=request.method in MUTATIONS)
         if 'document_id' in args:
             document = db.get(Document, args['document_id'])
-            if not document:
-                abort(404)
-            authorize_collection(document.collection, write=request.method in MUTATIONS)
+            authorize_document(document, write=request.method in MUTATIONS)
         for key, model in [('check_id', Check), ('job_id', CheckJob), ('run_id', QualityRun)]:
             if key in args:
                 item = db.get(model, args[key])
@@ -148,7 +197,20 @@ def register_auth(app, Session, lock):
     def auth_status():
         return jsonify({'needs_setup': not bool(Session().scalar(select(User.id).limit(1))),
                         'user': public_user(g.user) if g.user else None,
-                        'csrf_token': g.auth_session.csrf_token if g.auth_session else None})
+                        'csrf_token': g.auth_session.csrf_token if g.auth_session else None,
+                        'quick_login_accounts': [{'role': user.role, 'username': user.username} for user in demo_accounts()]})
+
+    @app.post('/api/auth/demo-login')
+    def auth_demo_login():
+        data = json_body()
+        with lock:
+            user = next((user for user in demo_accounts() if user.role == data.get('role')), None)
+            if user is None:
+                abort(404)
+            password = app.config['DEMO_' + user.role.upper() + '_PASSWORD']
+            if not check_password_hash(user.password_hash, password):
+                return jsonify({'error': 'Mật khẩu tài khoản kiểm thử đã thay đổi. Vui lòng đăng nhập bằng mật khẩu mới.'}), 401
+            return set_session(Session(), user)
 
     @app.post('/api/auth/setup')
     def auth_setup():
@@ -167,6 +229,7 @@ def register_auth(app, Session, lock):
                 # Legacy single-user data stays private, owned by the initial administrator.
                 for model in (Collection, Check, CheckJob, QualityRun):
                     db.execute(update(model).where(model.owner_id.is_(None)).values(owner_id=user.id))
+                db.execute(update(Document).where(Document.uploader_id.is_(None)).values(uploader_id=user.id, uploader_role='admin'))
                 for collection in db.scalars(select(Collection)):
                     normalized = ' '.join(collection.name.casefold().split())
                     collection.name_key = user.id + ':' + sha256(normalized.encode()).hexdigest()

@@ -90,3 +90,8 @@ Các phần còn là đề xuất, chưa triển khai:
 6. Đăng nhập/phân quyền kho riêng và kho chung đã triển khai trong bản bổ sung; cần đánh giá triển khai HTTPS và vận hành trước khi phục vụ qua mạng.
 7. Di trú schema có phiên bản bằng Alembic khi phát triển tiếp các thay đổi không chỉ thêm bảng.
 8. Xuất bảng tổng hợp nhiều lượt kiểm tra; CSV hiện tại chỉ dành cho bộ đánh giá chất lượng.
+
+
+## Bổ sung ngày 14/12/2026
+
+Đã có thông báo trong ứng dụng, lịch sử phiên bản tệp (xem/tải bản cũ), nhật ký quản lý tài liệu theo người thực hiện và xuất danh sách Excel theo bộ lọc. CSV của danh sách quản lý đã được bỏ theo yêu cầu. Có xem trước tệp ngay trong ô chọn tài liệu kiểm tra; tài liệu kho chung hiển thị kho gốc và tài khoản tải lên, kể cả với tài khoản mới. Phiên bản tệp và bản ghi khi nâng cấp không đại diện các lần sửa chưa từng được lưu trước đó. So sánh nội dung giữa hai phiên bản và khôi phục phiên bản chưa thuộc phần bổ sung này.

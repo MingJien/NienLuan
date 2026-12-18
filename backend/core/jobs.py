@@ -13,7 +13,7 @@ from .extractor import DocumentError, extract_bytes
 from .media import checkpoint, compare_visual
 from .web_sources import InternetError, discover
 from .matcher import ComparisonCancelled, ComparisonError, compare
-from .models import CheckJob, CheckSource, JobUpload, utcnow
+from .models import CheckFile, CheckJob, CheckSource, JobUpload, utcnow
 
 ACTIVE_STATUSES = ('queued', 'running', 'cancelling')
 
@@ -224,6 +224,8 @@ class CheckJobs:
                     else:
                         db.delete(source)
                 job = db.get(CheckJob, identifier)
+                if payload is not None:
+                    db.add(CheckFile(check_id=check.id, payload=payload))
                 job.check_id = check.id
                 job.status = 'completed'
                 job.processed_sources = job.total_sources
